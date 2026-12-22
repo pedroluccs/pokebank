@@ -6,6 +6,7 @@ Banco e editor de saves de Pokémon, num app só, para PC, iPhone e Android. Jun
 - **Banco único** para Pokémon de todas as gerações.
 - **Move entre jogos** em qualquer direção, mostrando antes o que muda. Os dados originais ficam guardados e voltam quando o Pokémon retorna.
 - **Edita, legaliza e cria** a partir de um texto do Showdown.
+- **Aperfeiçoa em um toque:** natureza, habilidade, item, golpes, IVs e EVs de um conjunto do Smogon, sempre legal no jogo.
 - **Eventos, mochila, treinador, edição em lote e Pokédex viva.**
 - **Funciona offline.** Tudo roda no seu aparelho; a sincronização é opcional.
 
@@ -105,6 +106,8 @@ Para testar com saves de verdade, aponte `POKEBANK_SAVES` para uma pasta. Não e
 ## Licença e créditos
 
 [GPLv3](LICENSE), a mesma do PKHeX. Usa PKHeX.Core (kwsch e colaboradores), [Auto Legality Mod](https://github.com/santacrab2/PKHeX-Plugins) (MIT) e código de conversão adaptado do PKForge. As imagens dos Pokémon vêm do [PokeAPI](https://github.com/PokeAPI/sprites), do PKHeX e do [Pokémon Showdown](https://pokemonshowdown.com) e não fazem parte deste repositório.
+
+Os conjuntos do botão Aperfeiçoar são do [Smogon](https://www.smogon.com/dex/) e de quem os escreve. O app os baixa de [data.pkmn.cc](https://data.pkmn.cc) quando você usa o botão; eles não ficam neste repositório.
 
 O visual segue o do [PKForge](https://github.com/sofianeelhor/PKForge) (GPLv3), criado por spritedmistery sobre o do PKSM. Os ícones em `src/PokeBank.UI/wwwroot/ui` vêm dele. A fonte NDS12 é de [Caveras](http://fontstruct.com/fontstructors/caveras), sob [CC BY-NC-SA 3.0](http://creativecommons.org/licenses/by-nc-sa/3.0/): **não pode ser usada comercialmente**, ao contrário do resto do projeto.
 

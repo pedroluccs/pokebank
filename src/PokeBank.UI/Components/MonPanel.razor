@@ -37,7 +37,9 @@
             <button class="primary" @onclick="() => Ui.Hold(Place)">Mover</button>
             <button @onclick="() => _edit = Mon.Clone()">Editar</button>
             @if (!_legal.Valid) { <button @onclick="Fix">Legalizar</button> }
-            @if (!Place.IsBank) { <button @onclick="ToBank" title="Guardar no banco">Guardar</button> }
+            @if (!Mon.IsEgg) { <button @onclick="() => Ui.PerfectAt(Place)">Aperfeiçoar</button> }
+            @if (!Place.IsBank) { <button @onclick="ToBank" title="Tira do jogo e guarda no banco">Guardar</button> }
+            <button @onclick="Duplicate" title="Deixa este onde está e põe uma cópia no banco">@(Place.IsBank ? "Duplicar" : "Copiar ao banco")</button>
         </div>
 
         <Tabs Items="MonEditor.AllTabs" @bind-Value="_tab" />
@@ -146,6 +148,12 @@
         await Library.MoveAsync(Place, Place.InBank(free.Box, free.Slot));
         Ui.Select(null);
         Ui.Say("Guardado no banco.");
+    });
+
+    private Task Duplicate() => Ui.RunAsync(async () =>
+    {
+        await Library.AddToBankAsync(Mon.Clone(), Place.IsBank ? "Cópia" : Library.Save(Place.SaveId!)!.Doc.Name);
+        Ui.Say(Place.IsBank ? "Cópia criada no banco." : "Cópia no banco. O original continua no jogo.");
     });
 
     private Task Release() => Ui.RunAsync(async () => { await Library.ReleaseAsync(Place); Ui.Select(null); });

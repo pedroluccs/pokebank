@@ -1,5 +1,12 @@
 @page "/bank"
+@implements IDisposable
 @inject Library Library
 <PageTitle>Banco, PokeBank</PageTitle>
 <Top Title="Banco" Sub="@($"{Library.Mons.Count} Pokémon")" />
 <BankPane Manage />
+
+@code {
+    protected override void OnInitialized() => Library.Changed += Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Library.Changed -= Refresh;
+}

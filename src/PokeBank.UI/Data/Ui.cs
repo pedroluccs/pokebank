@@ -28,6 +28,10 @@ public sealed class Ui(Library library)
         Changed?.Invoke();
     }
 
+    /// <summary>Pokémon com a janela de aperfeiçoar aberta.</summary>
+    public Place? Perfecting { get; private set; }
+    public void PerfectAt(Place? place) { Perfecting = place; Changed?.Invoke(); }
+
     public void LetGo() { (Held, HeldMon, Pending) = (null, null, null); Changed?.Invoke(); }
     public void Select(Place? place) { Selected = place; Changed?.Invoke(); }
 

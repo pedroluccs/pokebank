@@ -1,0 +1,107 @@
+@inject Library Library
+@inject Builds Builds
+@inject Ui Ui
+
+<div class="veil" @onclick="Close"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pt">
+    <h2 id="pt">Aperfeiçoar @Names.Species(_mon.Species)</h2>
+    @if (_error.Length > 0) { <p class="badtext">@_error</p> }
+    else if (_builds is null) { <p role="status">Buscando os conjuntos recomendados…</p> }
+    else if (_result is { Mon: { } made } result)
+    {
+        <p class="verdict ok">@(result.Notes.Count == 0 ? "Legal e completo." : "Legal, com estas diferenças:")</p>
+        <ul>
+            @foreach (var note in result.Notes) { <li>@note</li> }
+            @if (result.Recreated) { <li>Para ficar legal, ele será <b>recriado</b>: o local, a data de captura e as fitas mudam.</li> }
+        </ul>
+        <label class="check"><input type="checkbox" @bind="_keep" /> Guardar uma cópia do original no banco</label>
+        <div class="row end">
+            <button @onclick="() => _result = null">Voltar</button>
+            <button class="primary" @onclick="() => SaveAsync(made)">Aplicar</button>
+        </div>
+    }
+    else
+    {
+        <div class="form">
+            <label>Conjunto
+                <select @bind="_index">
+                    @for (var i = 0; i < _builds.Count; i++) { <option value="@i">@_builds[i].Name (@_builds[i].Tier)</option> }
+                </select></label>
+            <label>Nível
+                <select @bind="_level">
+                    @foreach (var l in Levels) { <option value="@l">@(l == _mon.CurrentLevel ? $"Manter {l}" : l)</option> }
+                </select></label>
+        </div>
+        <dl class="rows">
+            @if (B.Natures.Length > 0) { <dt>Natureza</dt><dd>@B.Natures[0]</dd> }
+            @if (Ability is { } ability) { <dt>Habilidade</dt><dd>@ability</dd> }
+            @if (B.Items.Length > 0 && B.Items[0] != "No Item") { <dt>Item</dt><dd>@B.Items[0]</dd> }
+            <dt>EVs</dt><dd>@EVs</dd>
+            <dt>Golpes</dt><dd>@string.Join(", ", B.Moves.Select(m => m[0]))</dd>
+        </dl>
+        <p class="muted">Conjuntos do <a href="https://www.smogon.com/dex/" target="_blank" rel="noopener">Smogon</a>, a referência dos jogadores competitivos. O que não existir neste jogo é trocado por outra opção recomendada.</p>
+        <div class="row end">
+            <button @onclick="Close" disabled="@_working">Cancelar</button>
+            <button class="primary" @onclick="RunAsync" disabled="@_working">@(_working ? "Calculando…" : "Aperfeiçoar")</button>
+        </div>
+    }
+    @if (_error.Length > 0) { <div class="row end"><button @onclick="Close">Fechar</button></div> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Place Place { get; set; } = null!;
+    private PKM _mon = null!;
+    private List<Build>? _builds;
+    private PerfectOutcome? _result;
+    private int _index;
+    private byte _level = 100;
+    private bool _working, _keep;
+    private string _error = "";
+
+    private Build B => _builds![Math.Clamp(_index, 0, _builds.Count - 1)];
+    private IEnumerable<byte> Levels => new byte[] { _mon.CurrentLevel, 50, 100 }.Where(l => l >= _mon.CurrentLevel).Distinct();
+    // Sem habilidade no conjunto, vale a primeira da espécie. Nos jogos sem habilidade não mostra nada.
+    private string? Ability => _mon.Format < 3 || _mon.Context is EntityContext.Gen7b or EntityContext.Gen8a or EntityContext.Gen9a ? null
+        : B.Abilities.Length > 0 ? B.Abilities[0] : Names.Ability(_mon.PersonalInfo.GetAbilityAtIndex(0));
+    private string EVs => _mon.Format < 3 ? "Todos no máximo"
+        : _mon is IAwakened ? "AVs no máximo" : _mon is IGanbaru ? "Níveis de esforço no máximo"
+        : string.Join(", ", new[] { "HP", "Atk", "Def", "Spe", "SpA", "SpD" }.Select((n, i) => (n, v: B.EVs[i])).Where(x => x.v > 0).Select(x => $"{x.v} {x.n}"));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mon = Library.Peek(Place)!;
+        try
+        {
+            var found = await Builds.FindAsync(_mon);
+            if (found.Count == 0) _error = "O Smogon não tem um conjunto para este Pokémon.";
+            else _builds = Perfect.Rank(_mon, found, _level);
+        }
+        catch (InvalidOperationException e) { _error = e.Message; }
+    }
+
+    private async Task RunAsync()
+    {
+        _working = true;
+        StateHasChanged();
+        await Task.Delay(50); // deixa a tela mostrar "Calculando" antes de ocupar a única thread
+        try
+        {
+            var sav = Place.IsBank ? BlankSaveFile.Get(_mon.Context) : Library.Open(Library.Save(Place.SaveId!)!).Save;
+            var made = Perfect.Apply(sav, _mon, B, _builds!.Where(b => b != B), _level);
+            if (made.Mon is null) _error = made.Notes[0];
+            else if (made is { Recreated: false, Notes.Count: 0 }) await SaveAsync(made.Mon);
+            else _result = made;
+        }
+        finally { _working = false; }
+    }
+
+    private Task SaveAsync(PKM made) => Ui.RunAsync(async () =>
+    {
+        if (_keep) await Library.AddToBankAsync(_mon.Clone(), "Original");
+        await Library.EditAsync(Place, made);
+        Ui.PerfectAt(null);
+        Ui.Say($"{Names.Species(made.Species)} aperfeiçoado e legal.");
+    });
+
+    private void Close() => Ui.PerfectAt(null);
+}

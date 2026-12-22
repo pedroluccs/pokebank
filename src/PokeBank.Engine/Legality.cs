@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using PKHeX.Core;
 using PKHeX.Core.AutoMod;
 
@@ -55,7 +56,30 @@ public static class Legality
         var made = Regenerate(sav, new ShowdownSet(pk));
         if (made is null) return new(null, "Não encontrei uma versão legal com esses golpes, habilidade e forma.");
 
-        // Mantém o treinador original quando isso continua legal.
+        return KeepOwner(made, pk) is { } owned
+            ? new(owned, "Legalizado, com o treinador original.")
+            : new(made, "Legalizado. O treinador original passou a ser o deste save.");
+    }
+
+    /// <summary>Um Pokémon novo e legal com os dados de <paramref name="wanted"/>, mantendo o que der de <paramref name="original"/>.</summary>
+    internal static PKM? Recreate(SaveFile sav, PKM wanted, PKM original, Nature? nature)
+    {
+        var text = new ShowdownSet(wanted).Text;
+        // Nos Gen 3 e 4 a natureza sai do PID, então wanted não consegue representá-la.
+        if (nature is { } n) text = Regex.Replace(text, @"^\w+ Nature", Names.Nature(n) + " Nature", RegexOptions.Multiline);
+        var made = Regenerate(sav, new ShowdownSet(text));
+        if (made is null) return null;
+        made = KeepOwner(made, original) ?? made;
+        var ball = made.Clone();
+        ball.Ball = original.Ball;
+        ball.RefreshChecksum();
+        return IsLegal(ball) ? ball : made;
+    }
+
+    /// <summary>Devolve o treinador original, se isso continuar legal.</summary>
+    private static PKM? KeepOwner(PKM made, PKM pk)
+    {
+        if (pk.OriginalTrainerName.Length == 0) return null;
         var owned = made.Clone();
         owned.OriginalTrainerName = pk.OriginalTrainerName;
         owned.OriginalTrainerGender = pk.OriginalTrainerGender;
@@ -63,8 +87,7 @@ public static class Legality
         owned.SID16 = pk.SID16;
         if (owned.IsShiny != made.IsShiny) owned.SetIsShiny(made.IsShiny);
         owned.RefreshChecksum();
-        if (pk.OriginalTrainerName.Length > 0 && IsLegal(owned)) return new(owned, "Legalizado, com o treinador original.");
-        return new(made, "Legalizado. O treinador original passou a ser o deste save.");
+        return IsLegal(owned) ? owned : null;
     }
 
     private static PKM? Regenerate(SaveFile sav, ShowdownSet set)

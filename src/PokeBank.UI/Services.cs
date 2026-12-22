@@ -10,6 +10,6 @@ public static class Services
     public static IServiceCollection AddPokeBank<TPlatform>(this IServiceCollection services) where TPlatform : class, IPlatform
     {
         GameInfo.Strings = Names.Strings;
-        return services.AddScoped<BrowserStore>().AddScoped<Library>().AddScoped<Ui>().AddScoped<CloudSync>().AddScoped<IPlatform, TPlatform>();
+        return services.AddScoped<BrowserStore>().AddScoped<Library>().AddScoped<Ui>().AddScoped<CloudSync>().AddScoped<Builds>().AddScoped<IPlatform, TPlatform>();
     }
 }

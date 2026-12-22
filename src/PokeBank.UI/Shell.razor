@@ -17,6 +17,7 @@
 {
     <MonPanel @key="place" Place="place" Mon="mon" />
 }
+@if (Ui.Perfecting is { } target) { <PerfectDialog Place="target" /> }
 @if (Ui.Pending is { } pending)
 {
     <TransferDialog Plan="pending.Plan" />
