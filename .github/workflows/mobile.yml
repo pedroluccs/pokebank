@@ -44,14 +44,14 @@ jobs:
       - uses: actions/upload-artifact@v5
         with: { name: PokeBank-APK, path: dist/PokeBank.apk, if-no-files-found: error }
   ios:
-    runs-on: macos-26
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
       - run: dotnet workload install maui-ios
       - name: Compilar IPA sem assinatura
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)"
           dotnet publish src/PokeBank.App -c Release -f net10.0-ios -p:MobileTargets=net10.0-ios \
             -p:ApplicationVersion=${{ github.run_number }} -p:EnableCodeSigning=false -p:BuildIpa=false -p:ValidateXcodeVersion=false 2>&1 | tee build.log
           mkdir -p dist/Payload && cp -R "$(find src/PokeBank.App/bin/Release -name '*.app' -type d | head -1)" dist/Payload/
