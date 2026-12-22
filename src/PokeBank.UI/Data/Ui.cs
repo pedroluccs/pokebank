@@ -175,13 +175,23 @@ public static class Look
 
     // Os ícones de box são os do PKHeX (GPLv3), como no PKForge, lidos de uma versão fixa do repositório dele.
     private const string PkHex = "https://raw.githubusercontent.com/kwsch/PKHeX/64cacb530903be80f5048c866e042cd58bc814ba/PKHeX.Drawing.PokeSprite/Resources/img/";
-    private static string BoxUrl(string stem, bool shiny) => $"{PkHex}Big%20{(shiny ? "Shiny" : "Pokemon")}%20Sprites/b_{stem}{(shiny ? "s" : "")}.png";
+    private static string Big(string stem, bool shiny) => $"{PkHex}Big%20{(shiny ? "Shiny" : "Pokemon")}%20Sprites/b_{stem}{(shiny ? "s" : "")}.png";
+    // Os ícones grandes param no 905. A partir de Paldea só existem estes, e quase nenhum shiny.
+    private static string Art(string stem, bool shiny) => $"{PkHex}Artwork%20{(shiny ? "Shiny" : "Pokemon")}%20Sprites/a_{stem}{(shiny ? "s" : "")}.png";
+    private const ushort LastBig = 905;
 
-    public static string Box(ushort species, bool shiny) => BoxUrl(species == 869 ? "869-0-0" : $"{species}", shiny);
-
-    public static string Box(PKM pk)
+    /// <summary>Endereços do ícone de box, do melhor para o último recurso.</summary>
+    public static string[] Box(ushort species, bool shiny)
     {
-        if (pk.IsEgg) return Sprite(pk);
+        var stem = species == 869 ? "869-0-0" : $"{species}";
+        return species <= LastBig ? [Big(stem, shiny), Sprite(species, shiny)]
+            : shiny ? [Sprite(species, true), Art(stem, false)] : [Art(stem, false), Sprite(species, false)];
+    }
+
+    /// <inheritdoc cref="Box(ushort, bool)"/>
+    public static string[] Box(PKM pk)
+    {
+        if (pk.IsEgg) return [Sprite(pk)];
         var form = pk.Species is 414 or 664 or 665 or 744 or 778 or 854 or 855 or 892 or 982 or 1012 or 1013 ? 0 : pk.Form;
         var stem = $"{pk.Species}";
         if (form != 0)
@@ -192,7 +202,10 @@ public static class Look
         }
         if (pk.Gender == 1 && pk.Species is (449 or 450 or 521 or 592 or 593 or 668)) stem += "f";
         if (pk.Species == 869) stem = $"869-{form}-{(pk as IFormArgument)?.FormArgument ?? 0}";
-        return BoxUrl(stem, pk.IsShiny);
+        var any = Box(pk.Species, pk.IsShiny);
+        if (stem == $"{pk.Species}") return any;
+        string[] own = pk.Species <= LastBig ? [Big(stem, pk.IsShiny), Art(stem, pk.IsShiny)] : [Art(stem, pk.IsShiny)];
+        return [.. own, .. pk.Form != 0 ? new[] { Sprite(pk) } : [], .. any];
     }
 
     // Imagens do projeto PokeAPI e do Pokémon Showdown. Não ficam no repositório.

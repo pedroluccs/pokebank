@@ -7,7 +7,7 @@
     @foreach (var g in Matches)
     {
         <button class="line" @key="g" @onclick="() => Receive(g)">
-            <img src="@Look.Box(g.Species, g.IsShiny)" alt="" loading="lazy" />
+            <BoxIcon Urls="Look.Box(g.Species, g.IsShiny)" />
             <b>@Names.Species(g.Species) @(g.IsShiny ? "★" : "")</b>
             <span>Nível @g.Level@(g.OriginalTrainerName.Length > 0 ? $", treinador {g.OriginalTrainerName}" : "")</span>
             <small>@g.CardTitle</small>

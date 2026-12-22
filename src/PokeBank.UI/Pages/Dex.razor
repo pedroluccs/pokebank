@@ -20,7 +20,7 @@
         var have = Has(id);
         if (have && _missing) continue;
         <button class="@(have ? "have" : "") @(_picked == id ? "on" : "")" @key="id" @onclick="() => _picked = id" aria-label="@Names.Species(id), @(have ? "você tem" : "falta")">
-            <img src="@Look.Box((ushort)id, _shiny)" alt="" loading="lazy" />
+            <BoxIcon Urls="Look.Box((ushort)id, _shiny)" />
             <small>@id.ToString("000")</small>
             @if (have && _owned[id].Shiny) { <span class="shiny" aria-hidden="true">★</span> }
         </button>

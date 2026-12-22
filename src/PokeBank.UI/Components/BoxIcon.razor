@@ -1,0 +1,8 @@
+@* Ícone de box. Se um endereço falhar, tenta o próximo; se todos falharem, some em vez de mostrar a imagem quebrada. *@
+<img @key="Urls[0]" src="@Urls[0]" data-next="@string.Join(' ', Urls.Skip(1))" alt="" loading="@(Lazy ? "lazy" : "eager")" draggable="false"
+     onerror="const n=this.dataset.next.split(' ');this.dataset.next=n.slice(1).join(' ');if(n[0])this.src=n[0];else this.style.visibility='hidden'" />
+
+@code {
+    [Parameter, EditorRequired] public string[] Urls { get; set; } = [];
+    [Parameter] public bool Lazy { get; set; } = true;
+}
