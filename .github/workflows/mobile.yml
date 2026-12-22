@@ -44,6 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with: { name: PokeBank-APK, path: dist/PokeBank.apk, if-no-files-found: error }
   ios:
+    timeout-minutes: 90
     runs-on: macos-26-intel # a fila das máquinas arm64 vive lotada
     steps:
       - uses: actions/checkout@v5
@@ -52,7 +53,9 @@ jobs:
       - run: dotnet workload install maui-ios --version 10.0.401
       - name: Compilar IPA sem assinatura
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$(realpath /Applications/Xcode.app)"
+          sudo xcodebuild -runFirstLaunch
+          xcodebuild -version && xcrun --find actool
           dotnet publish src/PokeBank.App -c Release -f net10.0-ios -p:MobileTargets=net10.0-ios \
             -p:ApplicationVersion=${{ github.run_number }} -p:EnableCodeSigning=false -p:BuildIpa=false -p:ValidateXcodeVersion=false 2>&1 | tee build.log
           mkdir -p dist/Payload && cp -R "$(find src/PokeBank.App/bin/Release -name '*.app' -type d | head -1)" dist/Payload/
