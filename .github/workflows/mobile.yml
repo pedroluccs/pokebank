@@ -7,6 +7,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash # liga o pipefail
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -30,8 +33,11 @@ jobs:
             echo "::warning::Sem chave própria: este APK não atualiza por cima de um anterior. Veja o README."
           fi
           dotnet publish src/PokeBank.App -c Release -f net10.0-android -p:MobileTargets=net10.0-android -p:RuntimeIdentifiers=android-arm64 \
-            -p:ApplicationVersion=${{ github.run_number }} "${sign[@]}"
+            -p:ApplicationVersion=${{ github.run_number }} "${sign[@]}" 2>&1 | tee build.log
           mkdir dist && cp "$(find src/PokeBank.App/bin/Release -name '*-Signed.apk' | head -1)" dist/PokeBank.apk
+      - name: Mostrar erros
+        if: failure()
+        run: grep -hE '(error|erro) ?[A-Z]*[0-9]*:' build.log | sort -u | head -8 | cut -c1-900 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v5
         with: { name: PokeBank-APK, path: dist/PokeBank.apk, if-no-files-found: error }
   ios:
@@ -44,9 +50,12 @@ jobs:
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           dotnet publish src/PokeBank.App -c Release -f net10.0-ios -p:MobileTargets=net10.0-ios -p:RuntimeIdentifier=ios-arm64 \
-            -p:ApplicationVersion=${{ github.run_number }} -p:EnableCodeSigning=false -p:BuildIpa=false -p:ValidateXcodeVersion=false
+            -p:ApplicationVersion=${{ github.run_number }} -p:EnableCodeSigning=false -p:BuildIpa=false -p:ValidateXcodeVersion=false 2>&1 | tee build.log
           mkdir -p dist/Payload && cp -R "$(find src/PokeBank.App/bin/Release -name '*.app' -type d | head -1)" dist/Payload/
           cd dist && zip -qry PokeBank.ipa Payload
+      - name: Mostrar erros
+        if: failure()
+        run: grep -hE '(error|erro) ?[A-Z]*[0-9]*:' build.log | sort -u | head -8 | cut -c1-900 | sed 's/^/::error::/'
       - uses: actions/upload-artifact@v5
         with: { name: PokeBank-IPA, path: dist/PokeBank.ipa, if-no-files-found: error }
   release:

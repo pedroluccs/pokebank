@@ -1,7 +1,7 @@
 @* Campo com busca: listas de espécies e golpes têm centenas de itens. *@
 <div class="picker" @onfocusout="() => _open = false">
     <input value="@(_open ? _text : Current)" placeholder="@Current" aria-label="@Label" autocomplete="off" autocapitalize="off" spellcheck="false"
-           @onfocus='() => { _open = true; _text = ""; }' @oninput="e => _text = (string)e.Value!" @onkeydown="Key" />
+           @onfocus="Open" @onclick="Open" @oninput="e => { _open = true; _text = (string)e.Value!; }" @onkeydown="Key" />
     @if (_open)
     {
         <ul>
@@ -24,6 +24,12 @@
     private string Current => Items.FirstOrDefault(i => i.Value == Value)?.Text ?? $"#{Value}";
     private IEnumerable<ComboItem> Matches => Items.Where(i => i.Text.Contains(_text, StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(i => i.Text.StartsWith(_text, StringComparison.OrdinalIgnoreCase)).Take(50);
+
+    private void Open()
+    {
+        if (_open) return;
+        (_open, _text) = (true, "");
+    }
 
     private Task Pick(ComboItem item) { _open = false; return ValueChanged.InvokeAsync(item.Value); }
 
