@@ -23,7 +23,7 @@ Os dados do site, do APK e do IPA são separados. A sincronização junta todos.
 ## Colocar no ar
 
 1. No GitHub, abra **Settings → Pages** e em **Source** escolha **GitHub Actions**.
-2. Em **Actions → Site (PWA)**, clique em **Run workflow**. O site fica em `https://pedroluccs.github.io/pokebank/`.
+2. Em **Actions → Site (PWA)**, clique em **Run workflow**. O site fica em <https://pedroluccs.github.io/pokebank/> e se atualiza sozinho a cada push na `main`.
 
 O APK e o IPA de cada versão ficam em **Actions → Apps (APK e IPA)**, no fim da página da execução. Ao criar uma tag como `v0.1.0`, os dois também vão para **Releases**.
 
