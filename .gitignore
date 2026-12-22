@@ -1,0 +1,8 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+*.keystore
+*.p12
+/tests/saves/

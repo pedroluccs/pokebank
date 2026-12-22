@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <NeutralLanguage>en</NeutralLanguage>
+    <PKHeXVersion>26.12.2</PKHeXVersion>
+  </PropertyGroup>
+</Project>
