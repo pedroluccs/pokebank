@@ -44,7 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with: { name: PokeBank-APK, path: dist/PokeBank.apk, if-no-files-found: error }
   ios:
-    runs-on: macos-latest
+    runs-on: macos-26-intel # a fila das máquinas arm64 vive lotada
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
