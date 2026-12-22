@@ -62,12 +62,22 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
     public async Task ConfigureAsync(string url, string key)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != "https" && !uri.IsLoopback)) throw new InvalidOperationException("O endereço precisa começar com https://");
-        if (key.Trim().Length < 20) throw new InvalidOperationException("Cole a chave pública (publishable ou anon) do projeto.");
+        key = key[(key.IndexOf('=') + 1)..].Trim().Trim('"', '\''); // aceita a linha inteira do .env.local
+        if (key.Length < 20) throw new InvalidOperationException("Cole a chave pública (publishable ou anon) do projeto.");
         if (key.Contains("sb_secret_") || IsServiceRole(key)) throw new InvalidOperationException("Essa é a chave secreta. Use a pública (publishable ou anon), nunca a secreta.");
-        _config = new Config { Url = uri.GetLeftPart(UriPartial.Authority), Key = key.Trim() };
+        var root = uri.GetLeftPart(UriPartial.Authority);
+        using (var request = new HttpRequestMessage(HttpMethod.Get, $"{root}/auth/v1/settings"))
+        {
+            request.Headers.Add("apikey", key);
+            using var response = await _http.SendAsync(request);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) throw new InvalidOperationException(BadKey);
+        }
+        _config = new Config { Url = root, Key = key };
         await SaveConfig();
         Changed?.Invoke();
     }
+
+    private const string BadKey = "O Supabase não reconheceu a chave. Copie de novo a chave publishable inteira, deste mesmo projeto.";
 
     private static bool IsServiceRole(string key)
     {
@@ -120,6 +130,7 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
         var text = await response.Content.ReadAsStringAsync();
         throw new InvalidOperationException(text switch
         {
+            _ when text.Contains("Invalid API key") => BadKey + " Use Trocar projeto.",
             _ when text.Contains("invalid_credentials") => "E-mail ou senha incorretos.",
             _ when text.Contains("email_not_confirmed") => "Confirme a conta pelo link no seu e-mail antes de entrar.",
             _ when text.Contains("user_already_exists") => "Já existe uma conta com esse e-mail. Use Entrar.",
