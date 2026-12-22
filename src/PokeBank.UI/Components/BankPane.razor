@@ -5,6 +5,7 @@
 @if (_box is not null)
 {
     <section class="pane" aria-label="Banco">
+        @if (!Manage) { <h2 class="small">Banco</h2> }
         <header class="boxbar">
             <button class="step" @onclick="() => Step(-1)" aria-label="Box anterior">‹</button>
             <select value="@_box.Id" @onchange="e => _id = (string)e.Value!" aria-label="Box do banco">
