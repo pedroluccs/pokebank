@@ -1,0 +1,212 @@
+@page "/save/{Id}"
+@implements IDisposable
+@inject Library Library
+@inject Ui Ui
+@inject BrowserStore Store
+@inject IPlatform Platform
+@inject NavigationManager Nav
+
+@if (_entry is null) { <h1>Save não encontrado</h1> <a href="">Voltar aos saves</a> return; }
+@if (_s is null) { <h1>@_entry.Doc.Name</h1> <p class="badtext">@_error</p> return; }
+
+<PageTitle>@_entry.Doc.Name, PokeBank</PageTitle>
+<div class="savehead" style="--game:@Look.Color(_entry.Version)">
+    <h1>@_entry.Doc.Name</h1>
+    <p>@_s.Save.OT, ID @_entry.Doc.TrainerId, @_s.Save.PlayTimeString</p>
+    @if (_linked is not null) { <button class="primary" @onclick="() => WriteBack(false)">Gravar em @_linked</button> }
+    else { <button class="primary" @onclick="Export">Exportar save</button> }
+</div>
+@if (_conflict)
+{
+    <div class="card ask">
+        <p><b>O arquivo mudou fora do PokeBank.</b> Provavelmente você jogou depois de abrir aqui. Gravar agora apaga esse progresso.</p>
+        <div class="row">
+            <button class="primary" @onclick="Reload">Carregar o arquivo novo</button>
+            <button class="danger" @onclick="() => WriteBack(true)">Gravar mesmo assim</button>
+            <button @onclick="() => _conflict = false">Cancelar</button>
+        </div>
+    </div>
+}
+
+<div class="tabs" role="tablist">
+    @foreach (var tab in Tabs) { <button role="tab" aria-selected="@(_tab == tab ? "true" : "false")" @onclick="() => _tab = tab">@tab</button> }
+</div>
+
+@switch (_tab)
+{
+    case "Boxes":
+        <div class="panes">
+            <section class="pane">
+                @if (_s.Save.HasParty)
+                {
+                    <h2 class="small">Equipe</h2>
+                    <div class="grid">
+                        @for (var i = 0; i < 6; i++) { var at = new SlotRef(SlotRef.Party, i); <Slot @key="at" Place="Place.InSave(Id, at)" Mon="Some(at)" /> }
+                    </div>
+                }
+                @if (_s.Save.HasBox)
+                {
+                    <header class="boxbar">
+                        <button class="step" @onclick="() => _box = (_box + _s.Save.BoxCount - 1) % _s.Save.BoxCount" aria-label="Box anterior">‹</button>
+                        <select value="@_box" @onchange="e => _box = int.Parse((string)e.Value!)" aria-label="Box do save">
+                            @for (var i = 0; i < _s.Save.BoxCount; i++) { <option value="@i">@_s.BoxName(i)</option> }
+                        </select>
+                        <button class="step" @onclick="() => _box = (_box + 1) % _s.Save.BoxCount" aria-label="Próxima box">›</button>
+                    </header>
+                    <div class="grid" style="--cols:@(_s.Save.BoxSlotCount == 20 ? 5 : 6)">
+                        @for (var i = 0; i < _s.Save.BoxSlotCount; i++) { var at = new SlotRef(_box, i); <Slot @key="at" Place="Place.InSave(Id, at)" Mon="Some(at)" /> }
+                    </div>
+                    <div class="row">
+                        <button @onclick="() => Change(s => s.SortBox(_box))">Ordenar pela Pokédex</button>
+                        <button @onclick="LegalizeBox">Legalizar a box</button>
+                        <label class="button">Importar .pk<InputFile OnChange="ImportMon" class="hidden" multiple /></label>
+                    </div>
+                }
+            </section>
+            <div class="wide"><BankPane /></div>
+        </div>
+        break;
+    case "Criar":
+        <CreateTab Entry="_entry" Session="_s" Box="_box" />
+        break;
+    case "Eventos":
+        <EventsTab Entry="_entry" Session="_s" Box="_box" />
+        break;
+    case "Treinador":
+        <TrainerTab Entry="_entry" Session="_s" />
+        break;
+    case "Mochila":
+        <BagTab Entry="_entry" Session="_s" />
+        break;
+    default:
+        <div class="card form">
+            <label>Nome <input value="@_entry.Doc.Name" maxlength="60" @onchange="Rename" /></label>
+            <div class="row">
+                <button @onclick="Export">Exportar save</button>
+                @if (_linked is not null) { <button @onclick="Reload">Reler @_linked</button> }
+            </div>
+        </div>
+        <section class="card">
+            <h2>Backups neste aparelho</h2>
+            @foreach (var b in _backups)
+            {
+                <div class="line static"><b>@b.Reason</b><span>@DateTimeOffset.FromUnixTimeMilliseconds(b.At).LocalDateTime.ToString("dd/MM/yyyy HH:mm")</span>
+                    <button @onclick="() => Restore(b.Id)">Restaurar</button></div>
+            }
+        </section>
+        <section class="card">
+            <p>Remover tira o save e os Pokémon dele do PokeBank. O arquivo original não é apagado.</p>
+            @if (!_sure) { <button class="danger" @onclick="() => _sure = true">Remover do PokeBank</button> }
+            else { <button class="danger solid" @onclick="Delete">Remover @_entry.Doc.Name com @_entry.Doc.Count Pokémon</button> }
+        </section>
+        break;
+}
+
+@code {
+    private static readonly string[] Tabs = ["Boxes", "Criar", "Eventos", "Treinador", "Mochila", "Arquivo"];
+    [Parameter] public string Id { get; set; } = "";
+    private SaveEntry? _entry;
+    private SaveSession? _s;
+    private string _tab = "Boxes", _error = "";
+    private string? _linked;
+    private int _box;
+    private bool _conflict, _sure;
+    private List<BackupInfo> _backups = [];
+
+    protected override void OnInitialized() { Library.Changed += Refresh; Ui.Changed += Redraw; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Load();
+        (_box, _tab, _sure, _conflict) = (0, "Boxes", false, false);
+        await LoadSide();
+    }
+
+    private void Load()
+    {
+        _entry = Library.Save(Id);
+        try { _s = _entry is null ? null : Library.Open(_entry); }
+        catch (InvalidOperationException e) { (_s, _error) = (null, e.Message); }
+    }
+
+    private async Task LoadSide()
+    {
+        _linked = await Store.LinkedAsync(Id);
+        _backups = await Store.BackupsAsync(Id);
+    }
+
+    private PKM? Some(SlotRef at) => _s!.Get(at) is { Species: > 0 } pk ? pk : null;
+    private Task Change(Action<SaveSession> work) => Ui.RunAsync(() => Library.ChangeAsync(_entry!, s => { work(s); return null; }));
+
+    private Task LegalizeBox() => Ui.RunAsync(async () =>
+    {
+        int ok = 0, failed = 0;
+        await Library.ChangeAsync(_entry!, s =>
+        {
+            for (var i = 0; i < s.Save.BoxSlotCount; i++)
+            {
+                var at = new SlotRef(_box, i);
+                if (s.Get(at) is not { Species: > 0 } pk || s.IsLocked(at) || Legality.IsLegal(pk)) continue;
+                if (Legality.Fix(s.Save, pk).Mon is { } made) { s.Set(at, made); ok++; } else failed++;
+            }
+            return null;
+        });
+        Ui.Say(ok + failed == 0 ? "Todos já estavam legais." : $"{ok} legalizado(s)" + (failed > 0 ? $", {failed} sem versão legal (não mudaram)." : "."), failed > 0);
+    });
+
+    private Task ImportMon(InputFileChangeEventArgs e) => Ui.RunAsync(async () =>
+    {
+        var skipped = new List<string>();
+        foreach (var file in e.GetMultipleFiles(300))
+        {
+            using var memory = new MemoryStream();
+            await file.OpenReadStream(4096).CopyToAsync(memory);
+            var pk = MonBytes.Read(memory.ToArray(), Path.GetExtension(file.Name), _s!.Save.Context);
+            string? why = "não é um arquivo de Pokémon";
+            var plan = pk is { Species: > 0 } ? Library.PlanInto(pk, _entry!, out why) : null;
+            var free = _s!.FirstEmpty(_box);
+            if (plan is null || free is null) { skipped.Add($"{file.Name}: {(plan is null ? why : "boxes cheias")}"); continue; }
+            await Library.ChangeAsync(_entry!, s => { s.Receive(free.Value, plan.Result); return null; });
+        }
+        if (skipped.Count > 0) Ui.Say("Não importei " + string.Join("; ", skipped), true); else Ui.Say("Importado.");
+    });
+
+    private string FileName => Path.GetFileName(_entry!.Doc.FileName) is { Length: > 0 } n ? n : "main";
+    private Task Export() => Ui.RunAsync(() => Platform.SaveFileAsync(FileName, _s!.Write()));
+
+    private Task WriteBack(bool force) => Ui.RunAsync(async () =>
+    {
+        _conflict = await Store.WriteLinkedAsync(Id, _s!.Write(), force) == "changed";
+        if (!_conflict) Ui.Say($"Gravado em {_linked}. Feche o jogo antes de abrir de novo.");
+        await LoadSide();
+    });
+
+    private Task Reload() => Ui.RunAsync(async () =>
+    {
+        await Library.RestoreAsync(_entry!, await Store.ReadLinkedAsync(Id));
+        _conflict = false;
+        await LoadSide();
+        Ui.Say("Save atualizado a partir do arquivo.");
+    });
+
+    private Task Restore(int backup) => Ui.RunAsync(async () =>
+    {
+        await Library.RestoreAsync(_entry!, await Store.BackupBytesAsync(backup));
+        await LoadSide();
+        Ui.Say("Backup restaurado.");
+    });
+
+    private Task Rename(ChangeEventArgs e) => ((string)e.Value!).Trim() is { Length: > 0 } name
+        ? Ui.RunAsync(() => Library.RenameSaveAsync(_entry!, name)) : Task.CompletedTask;
+
+    private Task Delete() => Ui.RunAsync(async () => { await Library.DeleteSaveAsync(_entry!); Ui.Select(null); Nav.NavigateTo(""); });
+
+    private void Refresh() => InvokeAsync(() => { Load(); StateHasChanged(); });
+    private void Redraw() => InvokeAsync(StateHasChanged);
+    public void Dispose()
+    {
+        Library.Changed -= Refresh;
+        Ui.Changed -= Redraw;
+        if (Ui.Selected?.SaveId == Id) Ui.Select(null);
+    }
+}

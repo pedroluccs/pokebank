@@ -1,0 +1,16 @@
+{
+  "name": "PokeBank",
+  "short_name": "PokeBank",
+  "description": "Banco e editor de saves de Pokémon",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e9edf1",
+  "theme_color": "#e9edf1",
+  "icons": [
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

@@ -61,7 +61,7 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
 
     public async Task ConfigureAsync(string url, string key)
     {
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != "https") throw new InvalidOperationException("O endereço precisa começar com https://");
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != "https" && !uri.IsLoopback)) throw new InvalidOperationException("O endereço precisa começar com https://");
         if (key.Trim().Length < 20) throw new InvalidOperationException("Cole a chave pública (publishable ou anon) do projeto.");
         if (key.Contains("sb_secret_") || IsServiceRole(key)) throw new InvalidOperationException("Essa é a chave secreta. Use a pública (publishable ou anon), nunca a secreta.");
         _config = new Config { Url = uri.GetLeftPart(UriPartial.Authority), Key = key.Trim() };

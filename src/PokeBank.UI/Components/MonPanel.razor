@@ -1,0 +1,117 @@
+@inject Library Library
+@inject Ui Ui
+@inject IPlatform Platform
+@inject BrowserStore Store
+
+<aside class="panel" aria-label="Detalhes">
+    <header>
+        <img class="big" src="@Look.Sprite(Mon)" alt="" onerror="this.onerror=null;this.src='@Look.Sprite(Mon.Species, Mon.IsShiny)'" />
+        <div>
+            <h2>@(Mon.IsEgg ? "Ovo" : Mon.Nickname) @if (Mon.IsShiny) { <span class="shinytext" title="Shiny">★</span> }</h2>
+            <p class="muted">@($"{Names.Species(Mon.Species)} {Names.Form(Mon)}".Trim()), nível @Mon.CurrentLevel</p>
+            <p class="muted">Treinador @Mon.OriginalTrainerName, veio de @Names.Game(Mon.Version)</p>
+        </div>
+        <button class="close" @onclick="() => Ui.Select(null)" aria-label="Fechar">✕</button>
+    </header>
+
+    @if (_edit is not null)
+    {
+        <MonEditor Mon="_edit" Save="Context" />
+        <div class="row end sticky">
+            <button @onclick="() => _edit = null">Cancelar</button>
+            <button class="primary" @onclick="SaveEdit">Salvar</button>
+        </div>
+    }
+    else
+    {
+        <p class="verdict @(_legal.Valid ? "ok" : "bad")">@(_legal.Valid ? "Legal" : "Tem problemas de legalidade")</p>
+        @if (!_legal.Valid) { <details><summary>Ver motivos</summary><pre>@_legal.Report</pre></details> }
+
+        <div class="actions">
+            <button class="primary" @onclick="() => Ui.Hold(Place)">Mover</button>
+            <button @onclick="() => _edit = Mon.Clone()">Editar</button>
+            @if (!_legal.Valid) { <button @onclick="Fix">Legalizar</button> }
+            @if (!Place.IsBank) { <button @onclick="ToBank">Guardar no banco</button> }
+        </div>
+
+        <table class="stats">
+            <thead><tr><th></th><th>Base</th><th>IV</th><th>EV</th><th>Total</th></tr></thead>
+            <tbody>
+                @foreach (var (name, i) in MonEditor.StatOrder)
+                {
+                    <tr><th>@name</th><td>@Base(i)</td><td>@Mon.GetIV(i)</td><td>@Mon.GetEV(i)</td><td>@_stats[i]</td></tr>
+                }
+            </tbody>
+        </table>
+        <dl>
+            @if (Mon.Format >= 3)
+            {
+                <dt>Natureza</dt><dd>@Names.Nature(Mon.Nature)</dd>
+                <dt>Habilidade</dt><dd>@Names.Ability(Mon.Ability)</dd>
+                <dt>Bola</dt><dd>@Names.Ball(Mon.Ball)</dd>
+                <dt>Capturado em</dt><dd>@Names.Location(Mon, false)</dd>
+            }
+            @if (Mon.HeldItem > 0) { <dt>Item</dt><dd>@Names.Item(Mon)</dd> }
+            <dt>Golpes</dt>
+            <dd>@string.Join(", ", new[] { Mon.Move1, Mon.Move2, Mon.Move3, Mon.Move4 }.Where(m => m > 0).Select(m => Names.Move(m)))</dd>
+            @if (Library.HistoryOf(Mon) is { } h) { <dt>Já passou por</dt><dd>@string.Join(", ", h.Games.Distinct())</dd> }
+        </dl>
+        <div class="row">
+            <button @onclick="Export">Exportar .@Mon.Extension</button>
+            <button @onclick="Copy">Copiar Showdown</button>
+            @if (!_sure) { <button class="danger" @onclick="() => _sure = true">Soltar</button> }
+            else { <button class="danger solid" @onclick="Release">Soltar para sempre</button> }
+        </div>
+    }
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public Place Place { get; set; } = null!;
+    [Parameter, EditorRequired] public PKM Mon { get; set; } = null!;
+    private PKM? _edit, _shown;
+    private bool _sure;
+    private (bool Valid, string Report) _legal;
+    private ushort[] _stats = new ushort[6];
+    private SaveFile? _blank;
+
+    // No banco não há save, então as listas vêm de um save vazio do mesmo formato.
+    private SaveFile Context => Place.IsBank ? _blank ??= BlankSaveFile.Get(Mon.Context) : Library.Open(Library.Save(Place.SaveId!)!).Save;
+
+    protected override void OnParametersSet()
+    {
+        if (_shown is not null && _shown.Data.SequenceEqual(Mon.Data)) return;
+        _shown = Mon.Clone();
+        _legal = Legality.Analyze(Mon);
+        _stats = Mon.GetStats(Mon.PersonalInfo);
+        _sure = false;
+    }
+
+    private int Base(int i) => Mon.PersonalInfo is var p ? i switch { 0 => p.HP, 1 => p.ATK, 2 => p.DEF, 3 => p.SPE, 4 => p.SPA, _ => p.SPD } : 0;
+
+    private Task SaveEdit() => Ui.RunAsync(async () =>
+    {
+        MonEdit.Finish(_edit!);
+        await Library.EditAsync(Place, _edit!);
+        _edit = null;
+    });
+
+    private Task Fix() => Ui.RunAsync(async () =>
+    {
+        var result = Legality.Fix(Context, Mon);
+        if (result.Mon is not null) await Library.EditAsync(Place, result.Mon);
+        Ui.Say(result.Message, !result.Ok);
+    });
+
+    private Task ToBank() => Ui.RunAsync(async () =>
+    {
+        var free = Library.FreeBankSlot() ?? throw new InvalidOperationException("O banco está cheio. Crie outra box.");
+        await Library.MoveAsync(Place, Place.InBank(free.Box, free.Slot));
+        Ui.Select(null);
+        Ui.Say("Guardado no banco.");
+    });
+
+    private Task Release() => Ui.RunAsync(async () => { await Library.ReleaseAsync(Place); Ui.Select(null); });
+    private Task Export() => Ui.RunAsync(() => Platform.SaveFileAsync(PathSafe(Mon.FileName), MonBytes.Write(Mon)));
+    private Task Copy() => Ui.RunAsync(async () => { await Store.CopyAsync(ShowdownParsing.GetShowdownText(Mon)); Ui.Say("Copiado."); });
+    private static string PathSafe(string name) => string.Concat(name.Select(c => "\\/:*?\"<>|".Contains(c) ? '_' : c));
+}

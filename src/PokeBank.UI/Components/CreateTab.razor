@@ -1,0 +1,63 @@
+@inject Library Library
+@inject Ui Ui
+
+<div class="card form">
+    <label>Cole um ou mais Pokémon no formato do Showdown
+        <textarea rows="10" @bind="_text" spellcheck="false" placeholder="Garchomp @@ Leftovers&#10;Ability: Rough Skin&#10;Shiny: Yes&#10;EVs: 252 Atk / 252 Spe&#10;Jolly Nature&#10;- Earthquake"></textarea></label>
+    <div class="row"><button class="primary" @onclick="Create" disabled="@string.IsNullOrWhiteSpace(_text)">Criar em @Session.BoxName(Box)</button></div>
+    <p class="muted">Cada um é criado a partir de um encontro real deste jogo, com o seu treinador, e só entra se for legal.</p>
+    @foreach (var line in _log) { <p>@line</p> }
+</div>
+<details class="card form">
+    <summary>Edição em lote (avançado)</summary>
+    <label>Instruções do PKHeX, aplicadas a todos os Pokémon do save
+        <textarea rows="5" @bind="_batch" spellcheck="false" placeholder="=Species=25&#10;.CurrentLevel=100"></textarea></label>
+    <div class="row"><button @onclick="Batch" disabled="@string.IsNullOrWhiteSpace(_batch)">Aplicar</button></div>
+    <p class="muted">Linhas com <code>=</code> filtram, linhas com <code>.</code> alteram.</p>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public SaveEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public SaveSession Session { get; set; } = null!;
+    [Parameter] public int Box { get; set; }
+    private string _text = "", _batch = "";
+    private List<string> _log = [];
+
+    private Task Create() => Ui.RunAsync(async () =>
+    {
+        _log = [];
+        await Library.ChangeAsync(Entry, s =>
+        {
+            foreach (var block in _text.Replace("\r", "").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var name = block.Split('\n')[0];
+                if (s.FirstEmpty(Box) is not { } at) { _log.Add($"{name}: boxes cheias."); break; }
+                var made = Legality.FromShowdown(s.Save, block);
+                if (made.Mon is not null) s.Receive(at, made.Mon);
+                _log.Add($"{name}: {made.Message}" + (made.Ok ? $" Está em {s.BoxName(at.Box)}." : ""));
+            }
+            return null;
+        });
+    });
+
+    private Task Batch() => Ui.RunAsync(async () =>
+    {
+        var set = new StringInstructionSet(_batch);
+        if (set.Instructions.Count == 0) throw new InvalidOperationException("Falta uma linha de alteração, como .CurrentLevel=100");
+        EntityBatchEditor.ScreenStrings(set.Filters);
+        EntityBatchEditor.ScreenStrings(set.Instructions);
+        var changed = 0;
+        await Library.ChangeAsync(Entry, s =>
+        {
+            foreach (var (at, mon) in s.All().ToList())
+            {
+                var pk = mon.Clone();
+                if (s.IsLocked(at) || !EntityBatchEditor.Instance.TryModifyIsSuccess(pk, set.Filters, set.Instructions)) continue;
+                s.Set(at, pk);
+                changed++;
+            }
+            return null;
+        });
+        Ui.Say($"{changed} Pokémon alterado(s).");
+    });
+}

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PokeBank</title>
+    <base href="/" />
+    <meta name="theme-color" content="#e9edf1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="PokeBank" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="_content/PokeBank.UI/app.css" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <script type="importmap"></script>
+</head>
+<body>
+    <div id="app"><div class="boot">Carregando o PokeBank…</div></div>
+    <div id="blazor-error-ui" style="display:none;position:fixed;z-index:60;inset:auto 0 0;padding:1rem;background:#b3261e;color:#fff">
+        O app parou de responder. Seus dados estão salvos. <a href="." style="color:#fff">Recarregar</a>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script>navigator.serviceWorker?.register('service-worker.js', { updateViaCache: 'none' });</script>
+</body>
+</html>

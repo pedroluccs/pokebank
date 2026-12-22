@@ -1,0 +1,118 @@
+@page "/"
+@inject Library Library
+@inject Ui Ui
+@inject BrowserStore Store
+@inject NavigationManager Nav
+
+<PageTitle>Saves, PokeBank</PageTitle>
+<h1>Seus saves</h1>
+
+<div class="row">
+    @if (_canLink) { <button class="primary" @onclick="PickLinked">Abrir save</button> <button @onclick="PickFolder">Procurar numa pasta</button> }
+    else
+    {
+        <label class="button primary">Abrir save<InputFile OnChange="Upload" class="hidden" /></label>
+    }
+</div>
+
+@if (_ask is { } ask)
+{
+    <div class="card ask">
+        <p>Você já tem <b>@ask.Twin.Doc.Name</b>, do treinador @ask.Twin.Doc.Trainer. Este arquivo é uma versão mais nova dele?</p>
+        <div class="row">
+            <button class="primary" @onclick="() => Finish(ask.Twin)">Sim, atualizar</button>
+            <button @onclick="() => Finish(null)">Não, guardar separado</button>
+            <button @onclick="() => _ask = null">Cancelar</button>
+        </div>
+    </div>
+}
+@if (_found is not null)
+{
+    <section class="card">
+        <h2>@(_found.Count == 0 ? "Nenhum save encontrado nessa pasta" : "Saves encontrados")</h2>
+        @foreach (var f in _found)
+        {
+            <button class="line" @onclick="() => OpenFound(f.File)"><b>@Names.Game(f.Session.Save)</b><span>@f.Session.Save.OT, @f.Session.Save.PlayTimeString</span><small>@f.File.Path</small></button>
+        }
+        <button @onclick="() => _found = null">Fechar</button>
+    </section>
+}
+
+@if (!Library.Saves.Any())
+{
+    <div class="hint">
+        <p>Abra o arquivo de save de qualquer jogo principal, do Red e Blue ao Legends Z-A.</p>
+        <p class="muted">No iPhone ele costuma estar no app Arquivos, na pasta do emulador. No Switch desbloqueado, use o JKSV ou o Checkpoint e copie o arquivo <code>main</code> ou <code>SaveData.bin</code>.</p>
+    </div>
+}
+<div class="saves">
+    @foreach (var s in Library.Saves)
+    {
+        <a class="save" href="save/@s.Id" style="--game:@Look.Color(s.Version)">
+            <b>@s.Doc.Name</b>
+            <span>@s.Doc.Trainer, ID @s.Doc.TrainerId</span>
+            <span>@s.Doc.Count Pokémon, @s.Doc.PlayTime</span>
+        </a>
+    }
+</div>
+
+@code {
+    private bool _canLink;
+    private (SaveSession Session, byte[] Bytes, string Name, int? Index, SaveEntry Twin)? _ask;
+    private List<(FoundFile File, SaveSession Session)>? _found;
+
+    protected override async Task OnInitializedAsync() => _canLink = await Store.CanLinkAsync();
+
+    private Task Upload(InputFileChangeEventArgs e) => Ui.RunAsync(async () =>
+    {
+        using var memory = new MemoryStream();
+        await e.File.OpenReadStream(16 * 1024 * 1024).CopyToAsync(memory);
+        await Add(memory.ToArray(), e.File.Name, null);
+    });
+
+    // O navegador só abre a janela de arquivos em resposta direta ao toque: nada de esperar antes.
+    private async Task PickLinked()
+    {
+        try { if (await Store.PickFileAsync() is { } name) await Ui.RunAsync(async () => await Add(await Store.ReadPickedAsync(0), name, 0)); }
+        catch (JSException e) { Ui.Say(e.Message.Split('\n')[0], true); }
+    }
+
+    private async Task PickFolder()
+    {
+        try
+        {
+            if (await Store.PickFolderAsync() is not { } files) return;
+            await Ui.RunAsync(async () =>
+            {
+                var found = new List<(FoundFile, SaveSession)>();
+                foreach (var f in files.Where(f => SaveUtil.IsSizeValid(f.Size)))
+                    if (SaveSession.Open(await Store.ReadPickedAsync(f.Index), f.Path, out _) is { } s) found.Add((f, s));
+                _found = found;
+            });
+        }
+        catch (JSException e) { Ui.Say(e.Message.Split('\n')[0], true); }
+    }
+
+    private Task OpenFound(FoundFile f) => Ui.RunAsync(async () => await Add(await Store.ReadPickedAsync(f.Index), f.Path.Split('/')[^1], f.Index));
+
+    private async Task Add(byte[] bytes, string name, int? index)
+    {
+        var session = SaveSession.Open(bytes, name, out var error) ?? throw new InvalidOperationException(error);
+        if (Library.Twin(session) is { } twin) { _ask = (session, bytes, name, index, twin); return; }
+        await Keep(session, bytes, name, index, null);
+    }
+
+    private Task Finish(SaveEntry? replace) => Ui.RunAsync(async () =>
+    {
+        var a = _ask!.Value;
+        await Keep(a.Session, a.Bytes, a.Name, a.Index, replace);
+        _ask = null;
+    });
+
+    private async Task Keep(SaveSession session, byte[] bytes, string name, int? index, SaveEntry? replace)
+    {
+        var entry = await Library.ImportAsync(session, bytes, name, replace);
+        if (index is { } i) await Store.LinkAsync(entry.Id, i, bytes);
+        Nav.NavigateTo("save/" + entry.Id);
+    }
+}

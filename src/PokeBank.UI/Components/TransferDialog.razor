@@ -1,0 +1,21 @@
+@inject Ui Ui
+
+<div class="veil" @onclick="Ui.LetGo"></div>
+<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="tt">
+    <h2 id="tt">Transferir @Names.Species(Plan.Result.Species)?</h2>
+    <p class="verdict @(Plan.Legal ? "ok" : "bad")">@(Plan.Legal ? "Continua legal neste jogo." : "Neste jogo ele será apontado como ilegal.")</p>
+    @if (Plan.Notes.Count > 0)
+    {
+        <ul>@foreach (var note in Plan.Notes) { <li>@note</li> }</ul>
+    }
+    @if (Plan.Backwards && MonHistory.SoulOf(Plan.Source) is not null)
+    {
+        <p class="muted">Os dados completos ficam guardados no PokeBank e voltam quando ele retornar a um jogo da geração de origem.</p>
+    }
+    <div class="row end">
+        <button @onclick="Ui.LetGo">Cancelar</button>
+        <button class="primary" @onclick="Ui.ConfirmAsync">Transferir</button>
+    </div>
+</div>
+
+@code { [Parameter, EditorRequired] public TransferPlan Plan { get; set; } = null!; }

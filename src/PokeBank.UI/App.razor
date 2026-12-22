@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject Library Library
+@inject CloudSync Cloud
+@inject Ui Ui
+
+@if (_fatal.Length > 0)
+{
+    <main class="page"><h1>Não consegui abrir seus dados</h1><p>@_fatal</p><p class="muted">Se estiver numa janela anônima, abra numa janela normal.</p></main>
+}
+else if (!Library.Loaded)
+{
+    <div class="boot" role="status">Abrindo seu banco…</div>
+}
+else
+{
+    <Router AppAssembly="typeof(App).Assembly">
+        <Found Context="route"><RouteView RouteData="route" DefaultLayout="typeof(Shell)" /></Found>
+        <NotFound><LayoutView Layout="typeof(Shell)"><section class="page"><h1>Página não encontrada</h1><a href="">Voltar aos saves</a></section></LayoutView></NotFound>
+    </Router>
+}
+
+@code {
+    private string _fatal = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Library.Changed += Refresh;
+        try { await Library.LoadAsync(); }
+        catch (JSException e) { _fatal = e.Message.Split('\n')[0]; return; }
+        await Cloud.StartAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Library.Changed -= Refresh;
+}

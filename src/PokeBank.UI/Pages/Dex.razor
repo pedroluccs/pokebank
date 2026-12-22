@@ -1,0 +1,29 @@
+@page "/dex"
+@inject Library Library
+<PageTitle>Pokédex, PokeBank</PageTitle>
+<h1>Pokédex viva</h1>
+<p>Você tem <b>@_owned.Count(o => !_shiny || o.Value.Shiny)</b> de @Last@(_shiny ? " em versão shiny" : ""), somando todos os saves e o banco.</p>
+<div class="row">
+    <select @bind="_gen" aria-label="Geração">@for (var i = 1; i <= 9; i++) { <option value="@i">Geração @i</option> }</select>
+    <label class="check"><input type="checkbox" @bind="_shiny" /> Só shiny</label>
+    <label class="check"><input type="checkbox" @bind="_missing" /> Só o que falta</label>
+</div>
+<div class="dex">
+    @foreach (var id in Enumerable.Range(Starts[_gen - 1], Starts[_gen] - Starts[_gen - 1]))
+    {
+        var have = _owned.TryGetValue(id, out var o) && (!_shiny || o.Shiny);
+        if (have && _missing) continue;
+        <div class="@(have ? "have" : "")" @key="id" title="@(have ? string.Join(", ", o.Where) : "Falta")">
+            <img src="@Look.Sprite((ushort)id, _shiny)" alt="" loading="lazy" />
+            <span>@Names.Species(id)</span><small>@(have ? string.Join(", ", o.Where) : "Falta")</small>
+        </div>
+    }
+</div>
+@code {
+    private const int Last = 1025;
+    private static readonly int[] Starts = [1, 152, 252, 387, 494, 650, 722, 810, 906, Last + 1];
+    private Dictionary<int, (bool Shiny, List<string> Where)> _owned = [];
+    private int _gen = 1;
+    private bool _shiny, _missing;
+    protected override void OnInitialized() => _owned = Library.Owned();
+}

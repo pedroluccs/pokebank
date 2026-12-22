@@ -1,0 +1,73 @@
+@inject Library Library
+@inject Ui Ui
+
+@if (_bag is null || _bag.Pouches.Count == 0) { <p>Este save não tem mochila editável.</p> return; }
+<div class="row">
+    <select value="@_pouch" @onchange="e => _pouch = int.Parse((string)e.Value!)" aria-label="Bolso">
+        @for (var i = 0; i < _bag.Pouches.Count; i++) { <option value="@i">@Title(_bag.Pouches[i].Type)</option> }
+    </select>
+    <input type="search" placeholder="Buscar item" aria-label="Buscar item" @bind="_text" @bind:event="oninput" />
+</div>
+<div class="list">
+    @foreach (var (id, count) in Rows)
+    {
+        <label class="line static" @key="(_pouch, id)"><b>@Item(id)</b>
+            <input type="number" min="0" max="@_bag.GetMaxCount(Pouch.Type, id)" value="@count" @onchange="e => Set(id, e)" /></label>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SaveEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public SaveSession Session { get; set; } = null!;
+    private PlayerBag? _bag;
+    private string[] _names = [];
+    private int _pouch;
+    private string _text = "";
+    private InventoryPouch Pouch => _bag!.Pouches[_pouch];
+
+    protected override void OnParametersSet()
+    {
+        _bag = Session.Save.Inventory;
+        _names = Names.Strings.GetItemStrings(Session.Save.Context, Session.Save.Version);
+    }
+
+    private string Item(int id) => id < _names.Length ? _names[id] : $"#{id}";
+
+    // Primeiro o que você tem, depois o que cabe neste bolso.
+    private IEnumerable<(int Id, int Count)> Rows
+    {
+        get
+        {
+            var have = Pouch.Items.Where(i => i.Index > 0 && i.Count > 0).Select(i => (i.Index, i.Count)).ToList();
+            var ids = have.Select(h => h.Index).ToHashSet();
+            var rest = Pouch.GetAllItems().ToArray().Select(i => (int)i).Where(i => i > 0 && !ids.Contains(i)).Select(i => (i, 0));
+            return have.Concat(rest).Where(r => Item(r.Item1).Contains(_text, StringComparison.OrdinalIgnoreCase)).Take(_text.Length > 0 ? 100 : Math.Max(have.Count, 40));
+        }
+    }
+
+    private Task Set(int id, ChangeEventArgs e) => Ui.RunAsync(() => Library.ChangeAsync(Entry, s =>
+    {
+        var bag = s.Save.Inventory;
+        var pouch = bag.Pouches[_pouch];
+        var count = Math.Clamp(int.TryParse((string?)e.Value, out var n) ? n : 0, 0, bag.GetMaxCount(pouch.Type, id));
+        var item = pouch.Items.FirstOrDefault(i => i.Index == id);
+        if (item is null)
+        {
+            if (count == 0) return null;
+            if (pouch.GiveItem(bag, (ushort)id, count) <= 0) throw new InvalidOperationException("Este bolso está cheio.");
+        }
+        else if (count == 0) item.Clear();
+        else item.Count = count;
+        bag.CopyTo(s.Save);
+        return null;
+    }));
+
+    private static string Title(InventoryType t) => t switch
+    {
+        InventoryType.Items => "Itens", InventoryType.KeyItems => "Itens-chave", InventoryType.TMHMs => "TMs e HMs",
+        InventoryType.Medicine => "Remédios", InventoryType.Berries => "Berries", InventoryType.Balls => "Bolas",
+        InventoryType.BattleItems => "Itens de batalha", InventoryType.MailItems => "Cartas", InventoryType.PCItems => "Itens no PC",
+        InventoryType.ZCrystals => "Cristais Z", InventoryType.Candy => "Doces", InventoryType.Treasure => "Tesouros",
+        InventoryType.Ingredients => "Ingredientes", InventoryType.MegaStones => "Mega Stones", _ => "Outros",
+    };
+}

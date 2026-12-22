@@ -1,0 +1,40 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject Ui Ui
+@inject CloudSync Cloud
+@inject Library Library
+
+<nav class="rail" aria-label="Principal">
+    <a href="" class="brand">PokeBank</a>
+    <NavLink href="" Match="NavLinkMatch.All"><Icon Name="saves" /><span>Saves</span></NavLink>
+    <NavLink href="bank"><Icon Name="bank" /><span>Banco</span></NavLink>
+    <NavLink href="dex"><Icon Name="dex" /><span>Pokédex</span></NavLink>
+    <NavLink href="settings"><Icon Name="settings" /><span>Ajustes</span>@if (Cloud.Error.Length > 0) { <i class="dot" title="@Cloud.Error"></i> }</NavLink>
+</nav>
+
+<main class="page">@Body</main>
+
+@if (Ui.Selected is { } place && Library.Peek(place) is { } mon)
+{
+    <MonPanel @key="place" Place="place" Mon="mon" />
+}
+@if (Ui.Pending is { } pending)
+{
+    <TransferDialog Plan="pending.Plan" />
+}
+@if (Ui.HeldMon is { } held && Ui.Pending is null)
+{
+    <div class="hand" role="status">
+        <img src="@Look.Sprite(held)" alt="" />
+        <span><b>@Names.Species(held.Species)</b> na mão. Toque num espaço para soltar, inclusive em outro save ou no banco.</span>
+        <button @onclick="Ui.LetGo">Cancelar</button>
+    </div>
+}
+@if (Ui.Busy) { <div class="busy" role="status" aria-label="Trabalhando"></div> }
+@if (Ui.Toast.Length > 0) { <div class="toast @(Ui.ToastIsError ? "bad" : "")" role="alert">@Ui.Toast</div> }
+
+@code {
+    protected override void OnInitialized() { Ui.Changed += Refresh; Cloud.Changed += Refresh; }
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() { Ui.Changed -= Refresh; Cloud.Changed -= Refresh; }
+}

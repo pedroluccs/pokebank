@@ -1,0 +1,39 @@
+@inject Library Library
+@inject Ui Ui
+
+@if (_all.Count == 0) { <p>O PKHeX não tem eventos guardados para este jogo.</p> return; }
+<input type="search" placeholder="Buscar entre @_all.Count eventos" aria-label="Buscar evento" @bind="_text" @bind:event="oninput" />
+<div class="list">
+    @foreach (var g in Matches)
+    {
+        <button class="line" @key="g" @onclick="() => Receive(g)">
+            <img src="@Look.Sprite(g.Species, g.IsShiny)" alt="" loading="lazy" />
+            <b>@Names.Species(g.Species) @(g.IsShiny ? "★" : "")</b>
+            <span>Nível @g.Level@(g.OriginalTrainerName.Length > 0 ? $", treinador {g.OriginalTrainerName}" : "")</span>
+            <small>@g.CardTitle</small>
+        </button>
+    }
+</div>
+<p class="muted">Toque para receber em @Session.BoxName(Box). @(_text.Length == 0 ? "Mostrando os primeiros 60." : "")</p>
+
+@code {
+    [Parameter, EditorRequired] public SaveEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public SaveSession Session { get; set; } = null!;
+    [Parameter] public int Box { get; set; }
+    private IReadOnlyList<MysteryGift> _all = [];
+    private string _text = "";
+
+    private IEnumerable<MysteryGift> Matches => _all.Where(g => Names.Species(g.Species).Contains(_text, StringComparison.OrdinalIgnoreCase)
+        || g.CardTitle.Contains(_text, StringComparison.OrdinalIgnoreCase)).Take(60);
+
+    protected override void OnInitialized() => _all = Events.For(Session.Save);
+
+    private Task Receive(MysteryGift gift) => Ui.RunAsync(async () =>
+    {
+        var at = Session.FirstEmpty(Box) ?? throw new InvalidOperationException("As boxes estão cheias.");
+        var got = Events.Receive(gift, Session.Save);
+        if (got.Mon is null) throw new InvalidOperationException(got.Message);
+        await Library.ChangeAsync(Entry, s => { s.Receive(at, got.Mon); return null; });
+        Ui.Say($"{Names.Species(gift.Species)}: {got.Message}");
+    });
+}

@@ -1,0 +1,69 @@
+@implements IDisposable
+@inject Library Library
+@inject Ui Ui
+
+@if (_box is not null)
+{
+    <section class="pane" aria-label="Banco">
+        <header class="boxbar">
+            <button class="step" @onclick="() => Step(-1)" aria-label="Box anterior">‹</button>
+            <select value="@_box.Id" @onchange="e => _id = (string)e.Value!" aria-label="Box do banco">
+                @foreach (var b in Library.Boxes) { <option value="@b.Id">@b.Name</option> }
+            </select>
+            <button class="step" @onclick="() => Step(1)" aria-label="Próxima box">›</button>
+        </header>
+        <div class="grid">
+            @for (var i = 0; i < Library.BankSlots; i++)
+            {
+                var place = Place.InBank(_box.Id, i);
+                <Slot @key="place" Place="place" Mon="_mons.GetValueOrDefault(i)" />
+            }
+        </div>
+        @if (Manage)
+        {
+            <div class="row">
+                <button @onclick="() => Ui.RunAsync(Library.AddBoxAsync)">Nova box</button>
+                <button @onclick="() => _renaming = !_renaming">Renomear</button>
+                <button @onclick="() => Ui.RunAsync(() => Library.DeleteBoxAsync(_box))" disabled="@(Library.Boxes.Count() < 2)">Apagar box</button>
+            </div>
+            @if (_renaming)
+            {
+                <input value="@_box.Name" aria-label="Nome da box" maxlength="40" @onchange="Rename" />
+            }
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public bool Manage { get; set; }
+    private static string? _id; // lembra a box ao trocar de tela
+    private BankBox? _box;
+    private Dictionary<int, PKM> _mons = [];
+    private bool _renaming;
+
+    protected override void OnInitialized() { Library.Changed += Refresh; Ui.Changed += Refresh; Load(); }
+
+    private void Load()
+    {
+        _box = Library.Boxes.FirstOrDefault(b => b.Id == _id) ?? Library.Boxes.FirstOrDefault();
+        _mons = Library.Mons.Where(m => m.Box == _box?.Id).GroupBy(m => m.Slot).ToDictionary(g => g.Key, g => g.First().Mon);
+    }
+
+    protected override bool ShouldRender() { Load(); return true; }
+
+    private void Step(int by)
+    {
+        var all = Library.Boxes.ToList();
+        _id = all[(all.IndexOf(_box!) + by + all.Count) % all.Count].Id;
+    }
+
+    private Task Rename(ChangeEventArgs e)
+    {
+        _renaming = false;
+        var name = ((string)e.Value!).Trim();
+        return name.Length == 0 ? Task.CompletedTask : Ui.RunAsync(() => Library.RenameBoxAsync(_box!, name));
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() { Library.Changed -= Refresh; Ui.Changed -= Refresh; }
+}

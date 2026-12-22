@@ -1,0 +1,41 @@
+name: Site (PWA)
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+      - name: Testes
+        run: dotnet test tests/PokeBank.Tests
+      - name: Compilar
+        run: |
+          # O site fica em usuario.github.io/<repositório>/. Precisa ser trocado antes de publicar: o cache offline confere o hash.
+          sed -i "s|<base href=\"/\" />|<base href=\"/${GITHUB_REPOSITORY#*/}/\" />|" src/PokeBank.Web/wwwroot/index.html
+          dotnet publish src/PokeBank.Web -c Release -o out -p:CompressionEnabled=false
+          cp out/wwwroot/index.html out/wwwroot/404.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: out/wwwroot
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,36 @@
+@inject Library Library
+@inject Ui Ui
+
+<div class="card form">
+    <label>Nome <input @bind="_name" maxlength="12" /></label>
+    <label>Dinheiro (até @Session.Save.MaxMoney) <input type="number" min="0" max="@Session.Save.MaxMoney" @bind="_money" /></label>
+    <label>Horas jogadas <input type="number" min="0" max="999" @bind="_hours" /></label>
+    <label>Minutos <input type="number" min="0" max="59" @bind="_minutes" /></label>
+    <div class="row"><button class="primary" @onclick="Apply">Salvar</button></div>
+    <p class="muted">Mudar o nome não altera os Pokémon: o jogo passa a tratar os que você capturou como trocados.</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SaveEntry Entry { get; set; } = null!;
+    [Parameter, EditorRequired] public SaveSession Session { get; set; } = null!;
+    private string _name = "";
+    private long _money;
+    private int _hours, _minutes;
+
+    protected override void OnInitialized() =>
+        (_name, _money, _hours, _minutes) = (Session.Save.OT, Session.Save.Money, Session.Save.PlayedHours, Session.Save.PlayedMinutes);
+
+    private Task Apply() => Ui.RunAsync(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(_name)) throw new InvalidOperationException("O nome não pode ficar vazio.");
+        await Library.ChangeAsync(Entry, s =>
+        {
+            if (s.Save.OT != _name) s.Save.OT = _name.Trim();
+            s.Save.Money = (uint)Math.Clamp(_money, 0, s.Save.MaxMoney);
+            s.Save.PlayedHours = Math.Clamp(_hours, 0, 999);
+            s.Save.PlayedMinutes = Math.Clamp(_minutes, 0, 59);
+            return null;
+        });
+        Ui.Say("Salvo.");
+    });
+}

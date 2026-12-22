@@ -1,0 +1,22 @@
+@inject Ui Ui
+
+<button class="slot @(Mon is null ? "empty" : "") @(Ui.Held == Place ? "held" : "") @(Ui.Selected == Place ? "on" : "")"
+        draggable="@(Mon is null ? "false" : "true")" aria-label="@Label" title="@Label"
+        @onclick="() => Ui.TapAsync(Place)"
+        @ondragstart="() => Ui.Hold(Place)" @ondragover:preventDefault @ondrop="() => Ui.DropAsync(Place)" @ondrop:preventDefault>
+    @if (Mon is not null)
+    {
+        <img src="@Look.Sprite(Mon)" alt="" loading="lazy" draggable="false"
+             onerror="this.onerror=null;this.src='@Look.Sprite(Mon.Species, Mon.IsShiny)'" />
+        <span class="lv">@Mon.CurrentLevel</span>
+        @if (Mon.IsShiny) { <span class="shiny" aria-hidden="true">★</span> }
+    }
+</button>
+
+@code {
+    [Parameter, EditorRequired] public Place Place { get; set; } = null!;
+    [Parameter] public PKM? Mon { get; set; }
+
+    private string Label => Mon is null ? $"Espaço {Place.At.Slot + 1}, vazio"
+        : Mon.IsEgg ? "Ovo" : $"{Mon.Nickname}, nível {Mon.CurrentLevel}{(Mon.IsShiny ? ", shiny" : "")}";
+}

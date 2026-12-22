@@ -1,0 +1,107 @@
+@page "/settings"
+@implements IDisposable
+@inject CloudSync Cloud
+@inject Library Library
+@inject BrowserStore Store
+@inject IPlatform Platform
+@inject Ui Ui
+
+<PageTitle>Ajustes, PokeBank</PageTitle>
+<h1>Ajustes</h1>
+
+<section class="card form">
+    <h2>Sincronizar PC e iPhone</h2>
+    @if (Cloud.SignedIn)
+    {
+        <p>Conectado como <b>@Cloud.Email</b>. @(Cloud.Busy ? "Sincronizando…" : Cloud.LastSync is { } t ? $"Última sincronização às {t:HH:mm}." : "")</p>
+        @if (Cloud.Error.Length > 0) { <p class="badtext">@Cloud.Error</p> }
+        <div class="row"><button class="primary" disabled="@Cloud.Busy" @onclick="Cloud.SyncAsync">Sincronizar agora</button><button @onclick="Cloud.SignOutAsync">Sair</button></div>
+    }
+    else if (Cloud.Configured && !_reconfigure)
+    {
+        <p class="muted">Projeto: @Cloud.Url</p>
+        <label>E-mail <input type="email" autocomplete="username" @bind="_email" /></label>
+        <label>Senha <input type="password" autocomplete="current-password" @bind="_password" /></label>
+        <div class="row">
+            <button class="primary" @onclick="() => SignIn(false)">Entrar</button>
+            <button @onclick="() => SignIn(true)">Criar conta</button>
+            <button @onclick="() => _reconfigure = true">Trocar projeto</button>
+        </div>
+    }
+    else
+    {
+        <p>Use um projeto grátis do Supabase. Rode o <code>supabase/schema.sql</code> do repositório no SQL Editor e copie os dois valores de Project Settings, API Keys.</p>
+        <label>Endereço do projeto <input type="url" placeholder="https://xxxx.supabase.co" @bind="_url" /></label>
+        <label>Chave pública (publishable ou anon) <input @bind="_key" autocomplete="off" spellcheck="false" /></label>
+        <div class="row"><button class="primary" @onclick="Configure">Conectar</button></div>
+    }
+</section>
+
+<section class="card form">
+    <h2>Backup completo</h2>
+    <div class="row">
+        <button @onclick="Export">Baixar backup</button>
+        <label class="button">Restaurar de um arquivo<InputFile OnChange="Import" accept=".json" class="hidden" /></label>
+    </div>
+    @if (_restore is not null)
+    {
+        <div class="ask"><p><b>Restaurar troca tudo o que está no PokeBank pelo conteúdo do backup</b>, neste aparelho e nos sincronizados.</p>
+            <div class="row"><button class="danger solid" @onclick="Restore">Trocar tudo</button><button @onclick="() => _restore = null">Cancelar</button></div></div>
+    }
+    <h3>Google Drive</h3>
+    @if (Platform.IsApp) { <p class="muted">O Google não permite login dentro de apps como este. Use a versão do navegador para o Drive, ou baixe o backup e salve no app do Drive.</p> }
+    else
+    {
+        <label>ID do cliente OAuth <input @bind="_client" @bind:after="SaveClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false" /></label>
+        <div class="row">
+            <button disabled="@(_client.Length == 0)" @onclick="Upload">Enviar backup ao Drive</button>
+            <button disabled="@(_client.Length == 0)" @onclick="ListDrive">Ver backups no Drive</button>
+        </div>
+        @if (_files is not null)
+        {
+            if (_files.Count == 0) { <p>Nenhum backup do PokeBank no seu Drive.</p> }
+            foreach (var f in _files) { <div class="line static"><b>@f.Name</b><button @onclick="() => Pull(f)">Restaurar</button></div> }
+        }
+        <p class="muted">O PokeBank só enxerga os arquivos que ele mesmo criou no seu Drive.</p>
+    }
+</section>
+
+<section class="card">
+    <h2>Sobre</h2>
+    <p>Software livre (GPLv3), feito com PKHeX.Core e Auto Legality Mod, com ideias e código do PKForge e do OpenHome. Não é afiliado à Nintendo, Game Freak ou The Pokémon Company.</p>
+    <p class="muted">Não leve Pokémon editados para o Pokémon HOME, batalhas online ou trocas com outras pessoas: a conta pode ser suspensa.</p>
+</section>
+
+@code {
+    private string _url = "", _key = "", _email = "", _password = "", _client = "";
+    private bool _reconfigure;
+    private string? _restore;
+    private List<DriveFile>? _files;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Cloud.Changed += Refresh;
+        _client = await Store.GetAsync("drive") ?? "";
+    }
+
+    private Task Configure() => Ui.RunAsync(async () => { await Cloud.ConfigureAsync(_url, _key); _reconfigure = false; });
+    private Task SignIn(bool create) => Ui.RunAsync(async () => { await Cloud.SignInAsync(_email.Trim(), _password, create); _password = ""; });
+    private Task SaveClient() => Store.SetAsync("drive", _client = _client.Trim());
+
+    private static string BackupName => $"pokebank-{DateTime.Now:yyyy-MM-dd-HHmm}.json";
+    private Task Export() => Ui.RunAsync(async () => await Platform.SaveFileAsync(BackupName, System.Text.Encoding.UTF8.GetBytes(await Library.ExportAllAsync())));
+
+    private Task Import(InputFileChangeEventArgs e) => Ui.RunAsync(async () =>
+    {
+        using var reader = new StreamReader(e.File.OpenReadStream(200 * 1024 * 1024));
+        _restore = await reader.ReadToEndAsync();
+    });
+
+    private Task Restore() => Ui.RunAsync(async () => { await Library.ImportAllAsync(_restore!); _restore = null; Ui.Say("Backup restaurado."); });
+    private Task Upload() => Ui.RunAsync(async () => { await Store.DriveUploadAsync(_client, BackupName, await Library.ExportAllAsync()); Ui.Say("Backup enviado ao Drive."); });
+    private Task ListDrive() => Ui.RunAsync(async () => _files = await Store.DriveListAsync(_client));
+    private Task Pull(DriveFile f) => Ui.RunAsync(async () => _restore = await Store.DriveReadAsync(_client, f.Id));
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Cloud.Changed -= Refresh;
+}

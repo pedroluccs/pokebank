@@ -1,0 +1,35 @@
+@* Campo com busca: listas de espécies e golpes têm centenas de itens. *@
+<div class="picker" @onfocusout="() => _open = false">
+    <input value="@(_open ? _text : Current)" placeholder="@Current" aria-label="@Label" autocomplete="off" autocapitalize="off" spellcheck="false"
+           @onfocus='() => { _open = true; _text = ""; }' @oninput="e => _text = (string)e.Value!" @onkeydown="Key" />
+    @if (_open)
+    {
+        <ul>
+            @foreach (var item in Matches)
+            {
+                <li @key="item.Value"><button tabindex="-1" @onmousedown="() => Pick(item)" @onmousedown:preventDefault>@item.Text</button></li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ComboItem> Items { get; set; } = [];
+    [Parameter] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "";
+    private bool _open;
+    private string _text = "";
+
+    private string Current => Items.FirstOrDefault(i => i.Value == Value)?.Text ?? $"#{Value}";
+    private IEnumerable<ComboItem> Matches => Items.Where(i => i.Text.Contains(_text, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(i => i.Text.StartsWith(_text, StringComparison.OrdinalIgnoreCase)).Take(50);
+
+    private Task Pick(ComboItem item) { _open = false; return ValueChanged.InvokeAsync(item.Value); }
+
+    private Task Key(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _open = false;
+        return e.Key == "Enter" && _open && _text.Length > 0 && Matches.FirstOrDefault() is { } first ? Pick(first) : Task.CompletedTask;
+    }
+}

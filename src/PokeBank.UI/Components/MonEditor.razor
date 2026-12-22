@@ -1,0 +1,169 @@
+@if (_src is not null)
+{
+    <div class="tabs" role="tablist">
+        @foreach (var tab in Tabs) { <button role="tab" aria-selected="@(_tab == tab ? "true" : "false")" @onclick="() => _tab = tab">@tab</button> }
+    </div>
+    <div class="form">
+        @if (_tab == "Geral")
+        {
+            <label>Pokémon <Picker Label="Pokémon" Items="_src.Species" Value="Mon.Species" ValueChanged="v => Do(() => MonEdit.SetSpecies(Mon, (ushort)v))" /></label>
+            @if (_forms.Length > 1)
+            {
+                <label>Forma <select value="@Mon.Form" @onchange="e => Do(() => MonEdit.SetSpecies(Mon, Mon.Species, byte.Parse((string)e.Value!)))">
+                    @for (var i = 0; i < _forms.Length; i++) { <option value="@i">@(_forms[i].Length > 0 ? _forms[i] : "Normal")</option> }
+                </select></label>
+            }
+            <label>Apelido <input value="@Mon.Nickname" maxlength="12" @onchange="e => SetNick((string)e.Value!)" /></label>
+            <label>Nível <input type="number" min="1" max="100" value="@Mon.CurrentLevel" @onchange="e => Mon.CurrentLevel = (byte)Num(e, 1, 100)" /></label>
+            @if (Mon.Format >= 3)
+            {
+                <label>Natureza <Picker Label="Natureza" Items="_src.Natures" Value="(int)Mon.Nature" ValueChanged="v => Do(() => MonEdit.SetNature(Mon, (Nature)v))" /></label>
+                <label>Habilidade <select value="@_abilitySlot" @onchange="e => Mon.RefreshAbility(int.Parse((string)e.Value!))">
+                    @for (var i = 0; i < Mon.PersonalInfo.AbilityCount; i++)
+                    {
+                        <option value="@i">@Names.Ability(Mon.PersonalInfo.GetAbilityAtIndex(i))@(i == 2 ? " (Hidden)" : "")</option>
+                    }
+                </select></label>
+                <label>Bola <Picker Label="Bola" Items="_src.Balls" Value="Mon.Ball" ValueChanged="v => Mon.Ball = (byte)v" /></label>
+            }
+            @if (Mon.Format >= 2) { <label>Item <Picker Label="Item" Items="_src.Items" Value="Mon.HeldItem" ValueChanged="v => Mon.HeldItem = v" /></label> }
+            <label>Amizade <input type="number" min="0" max="255" value="@Mon.CurrentFriendship" @onchange="e => Mon.CurrentFriendship = (byte)Num(e, 0, 255)" /></label>
+            @if (Mon.PersonalInfo.Gender is > 0 and < 254 && Mon.Format >= 3)
+            {
+                <label>Gênero <select value="@Mon.Gender" @onchange="e => Do(() => MonEdit.SetGender(Mon, byte.Parse((string)e.Value!)))">
+                    <option value="0">Macho</option><option value="1">Fêmea</option></select></label>
+            }
+            <label class="check"><input type="checkbox" checked="@Mon.IsShiny" @onchange="e => Do(() => MonEdit.SetShiny(Mon, (bool)e.Value!))" /> Shiny</label>
+            @if (Mon is IAlpha alpha) { <label class="check"><input type="checkbox" @bind="alpha.IsAlpha" /> Alpha</label> }
+            @if (Mon is IGigantamax gmax) { <label class="check"><input type="checkbox" @bind="gmax.CanGigantamax" /> Gigantamax</label> }
+            @if (Mon is IDynamaxLevel dyna) { <label>Nível Dynamax <input type="number" min="0" max="10" value="@dyna.DynamaxLevel" @onchange="e => dyna.DynamaxLevel = (byte)Num(e, 0, 10)" /></label> }
+            @if (Mon is ITeraType tera)
+            {
+                <label>Tera Type <select value="@((int)Tera(tera))" @onchange="e => tera.SetTeraType((MoveType)int.Parse((string)e.Value!))">
+                    @for (var i = 0; i < 18; i++) { <option value="@i">@Names.Type(i)</option> }
+                    <option value="99">Stellar</option>
+                </select></label>
+            }
+        }
+        else if (_tab == "Atributos")
+        {
+            <table class="stats edit">
+                <thead><tr><th></th><th>IV (0 a @Mon.MaxIV)</th><th>EV</th><th>Total</th>@if (Mon is IHyperTrain) { <th title="Hyper Training">HT</th> }</tr></thead>
+                <tbody>
+                    @{ var totals = Mon.GetStats(Mon.PersonalInfo); }
+                    @foreach (var (name, i) in StatOrder)
+                    {
+                        <tr>
+                            <th>@name</th>
+                            <td><input type="number" min="0" max="@Mon.MaxIV" value="@Mon.GetIV(i)" aria-label="IV de @name" @onchange="e => Mon.SetIV(i, Num(e, 0, Mon.MaxIV))" /></td>
+                            <td><input type="number" min="0" max="@Mon.MaxEV" value="@Mon.GetEV(i)" aria-label="EV de @name" @onchange="e => Mon.SetEV(i, Num(e, 0, Mon.MaxEV))" /></td>
+                            <td>@totals[i]</td>
+                            @if (Mon is IHyperTrain ht) { <td><input type="checkbox" checked="@Hyper(ht, i)" aria-label="Hyper Training de @name" @onchange="e => SetHyper(ht, i, (bool)e.Value!)" /></td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (Mon.Format >= 3) { <p class="@(EvTotal > 510 ? "badtext" : "muted")">EVs usados: @EvTotal de 510</p> }
+            <div class="row">
+                <button @onclick="() => { for (var i = 0; i < 6; i++) Mon.SetIV(i, Mon.MaxIV); }">IVs no máximo</button>
+                <button @onclick="() => { for (var i = 0; i < 6; i++) Mon.SetEV(i, 0); }">Zerar EVs</button>
+            </div>
+        }
+        else if (_tab == "Golpes")
+        {
+            @for (var n = 0; n < 4; n++)
+            {
+                var i = n;
+                <label>Golpe @(i + 1) <Picker Label="@($"Golpe {i + 1}")" Items="_src.Moves" Value="Mon.GetMove(i)" ValueChanged="v => { Mon.SetMove(i, (ushort)v); Mon.HealPP(); }" /></label>
+            }
+            <div class="row"><button @onclick="MaxPP">PP no máximo</button></div>
+        }
+        else
+        {
+            <label>Treinador original <input value="@Mon.OriginalTrainerName" maxlength="12" @onchange="e => Mon.OriginalTrainerName = (string)e.Value!" /></label>
+            <label>ID <input type="number" min="0" value="@Mon.DisplayTID" @onchange="e => KeepShiny(() => Mon.DisplayTID = (uint)Num(e, 0, Mon.Generation >= 7 ? 999999 : 65535))" /></label>
+            @if (Mon.Format >= 3)
+            {
+                <label>ID secreto <input type="number" min="0" value="@Mon.DisplaySID" @onchange="e => KeepShiny(() => Mon.DisplaySID = (uint)Num(e, 0, Mon.Generation >= 7 ? 4293 : 65535))" /></label>
+                <label>Jogo de origem <Picker Label="Jogo de origem" Items="_src.Games" Value="(int)Mon.Version" ValueChanged="v => Mon.Version = (GameVersion)v" /></label>
+                <label>Local de captura <Picker Label="Local de captura" Items="GameInfo.GetLocationList(Mon.Version, Mon.Context)" Value="Mon.MetLocation" ValueChanged="v => Mon.MetLocation = (ushort)v" /></label>
+                <label>Nível de captura <input type="number" min="0" max="100" value="@Mon.MetLevel" @onchange="e => Mon.MetLevel = (byte)Num(e, 0, 100)" /></label>
+            }
+            @if (Mon.Format >= 4) { <label>Data de captura <input type="date" value="@Mon.MetDate?.ToString("yyyy-MM-dd")" @onchange="e => Mon.MetDate = DateOnly.TryParse((string?)e.Value, out var d) ? d : null" /></label> }
+            <button @onclick="Mine">Usar o treinador deste save</button>
+        }
+    </div>
+}
+
+@code {
+    public static readonly (string, int)[] StatOrder = [("HP", 0), ("Atk", 1), ("Def", 2), ("SpA", 4), ("SpD", 5), ("Spe", 3)];
+    private static readonly string[] Tabs = ["Geral", "Atributos", "Golpes", "Origem"];
+
+    [Parameter, EditorRequired] public PKM Mon { get; set; } = null!;
+    [Parameter, EditorRequired] public SaveFile Save { get; set; } = null!;
+    [Inject] private Ui Ui { get; set; } = null!;
+    private FilteredGameDataSource? _src;
+    private string _tab = "Geral";
+    private string[] _forms = [];
+    private int _abilitySlot => Mon.AbilityNumber switch { 4 => 2, 2 => 1, _ => 0 };
+    private int EvTotal => Enumerable.Range(0, 6).Sum(Mon.GetEV);
+
+    protected override void OnInitialized() => _src = new FilteredGameDataSource(Save, GameInfo.Sources, false);
+
+    protected override void OnParametersSet() => LoadForms();
+
+    private void LoadForms() => _forms = FormConverter.GetFormList(Mon.Species, Names.Strings.types, Names.Strings.forms, GameInfo.GenderSymbolUnicode, Mon.Context);
+
+    private void Do(Action change)
+    {
+        try { change(); LoadForms(); }
+        catch (InvalidOperationException e) { Ui.Say(e.Message, true); }
+    }
+
+    private void SetNick(string nick)
+    {
+        if (string.IsNullOrWhiteSpace(nick)) Mon.ClearNickname();
+        else Mon.SetNickname(nick.Trim());
+    }
+
+    private void KeepShiny(Action change) => Do(() =>
+    {
+        var shiny = Mon.IsShiny;
+        change();
+        if (Mon.IsShiny != shiny) MonEdit.SetShiny(Mon, shiny);
+    });
+
+    private void Mine() => KeepShiny(() =>
+    {
+        Mon.OriginalTrainerName = Save.OT;
+        Mon.OriginalTrainerGender = Save.Gender;
+        Mon.TID16 = Save.TID16;
+        Mon.SID16 = Save.SID16;
+    });
+
+    private void MaxPP()
+    {
+        int Ups(ushort move) => move == 0 ? 0 : 3;
+        (Mon.Move1_PPUps, Mon.Move2_PPUps, Mon.Move3_PPUps, Mon.Move4_PPUps) = (Ups(Mon.Move1), Ups(Mon.Move2), Ups(Mon.Move3), Ups(Mon.Move4));
+        Mon.HealPP();
+    }
+
+    private static MoveType Tera(ITeraType t) => t.TeraTypeOverride == (MoveType)19 ? t.TeraTypeOriginal : t.TeraTypeOverride;
+
+    private static bool Hyper(IHyperTrain h, int i) => i switch { 0 => h.HT_HP, 1 => h.HT_ATK, 2 => h.HT_DEF, 3 => h.HT_SPE, 4 => h.HT_SPA, _ => h.HT_SPD };
+
+    private static void SetHyper(IHyperTrain h, int i, bool on)
+    {
+        switch (i)
+        {
+            case 0: h.HT_HP = on; break;
+            case 1: h.HT_ATK = on; break;
+            case 2: h.HT_DEF = on; break;
+            case 3: h.HT_SPE = on; break;
+            case 4: h.HT_SPA = on; break;
+            default: h.HT_SPD = on; break;
+        }
+    }
+
+    private static int Num(ChangeEventArgs e, int min, int max) => Math.Clamp(int.TryParse((string?)e.Value, out var n) ? n : min, min, max);
+}

@@ -25,7 +25,7 @@ public static class MonEdit
     {
         var (shiny, gender) = (pk.IsShiny, pk.Gender);
         if (pk.Format is 3 or 4) Reroll(pk, nature, gender, shiny);
-        else { pk.SetNature(nature); KeepShiny(pk, shiny); }
+        else pk.Nature = pk.StatAlignment = nature; // SetNature do PKHeX, no Gen 8+, só imita uma Mint
         Finish(pk);
     }
 
