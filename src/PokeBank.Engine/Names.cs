@@ -30,6 +30,15 @@ public static class Names
     public static string Location(PKM pk, bool egg) =>
         CommonEdits.GetLocationString(pk, egg) is { Length: > 0 } name ? name : "-";
 
+    /// <summary>Os tipos do Pokémon na numeração atual (os jogos de GB usavam outra).</summary>
+    public static IEnumerable<int> Types(PKM pk)
+    {
+        var info = pk.PersonalInfo;
+        return new[] { info.Type1, info.Type2 }.Select(t => (int)((MoveType)t).GetMoveTypeGeneration(pk.Format)).Distinct();
+    }
+
+    public static int MoveType(ushort move, EntityContext context) => MoveInfo.GetType(move, context);
+
     private static string At(string[] list, int index) =>
         (uint)index < (uint)list.Length ? list[index] : $"#{index}";
 }

@@ -6,9 +6,8 @@
         @ondragstart="() => Ui.Hold(Place)" @ondragover:preventDefault @ondrop="() => Ui.DropAsync(Place)" @ondrop:preventDefault>
     @if (Mon is not null)
     {
-        <img src="@Look.Sprite(Mon)" alt="" loading="lazy" draggable="false"
-             onerror="this.onerror=null;this.src='@Look.Sprite(Mon.Species, Mon.IsShiny)'" />
-        <span class="lv">@Mon.CurrentLevel</span>
+        <img src="@Look.Box(Mon)" alt="" loading="lazy" draggable="false"
+             onerror="this.onerror=null;this.src='@Look.Box(Mon.Species, Mon.IsShiny)'" />
         @if (Mon.IsShiny) { <span class="shiny" aria-hidden="true">★</span> }
     }
 </button>

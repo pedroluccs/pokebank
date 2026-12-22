@@ -6,16 +6,15 @@
 @inject IPlatform Platform
 @inject NavigationManager Nav
 
-@if (_entry is null) { <h1>Save não encontrado</h1> <a href="">Voltar aos saves</a> return; }
-@if (_s is null) { <h1>@_entry.Doc.Name</h1> <p class="badtext">@_error</p> return; }
+@if (_entry is null) { <Top Title="Save não encontrado" /> <p><a href="">Voltar aos saves</a></p> return; }
+@if (_s is null) { <Top Title="@_entry.Doc.Name" /> <div class="card"><p class="badtext">@_error</p></div> return; }
 
 <PageTitle>@_entry.Doc.Name, PokeBank</PageTitle>
-<div class="savehead" style="--game:@Look.Color(_entry.Version)">
-    <h1>@_entry.Doc.Name</h1>
-    <p>@_s.Save.OT, ID @_entry.Doc.TrainerId, @_s.Save.PlayTimeString</p>
-    @if (_linked is not null) { <button class="primary" @onclick="() => WriteBack(false)">Gravar em @_linked</button> }
-    else { <button class="primary" @onclick="Export">Exportar save</button> }
-</div>
+<Top Title="@_entry.Doc.Name" Sub="@($"{_s.Save.OT} · {_s.Save.PlayTimeString}")">
+    @if (_linked is not null) { <button class="primary" title="Gravar em @_linked" @onclick="() => WriteBack(false)"><Icon Name="confirm" />Gravar</button> }
+    else { <button class="primary" @onclick="Export"><Icon Name="export" />Exportar</button> }
+</Top>
+@if (_exporting) { <ExportDialog Session="_s" FileName="@FileName" OnExport="Send" OnClose="() => _exporting = false" /> }
 @if (_conflict)
 {
     <div class="card ask">
@@ -28,9 +27,8 @@
     </div>
 }
 
-<div class="tabs" role="tablist">
-    @foreach (var tab in Tabs) { <button role="tab" aria-selected="@(_tab == tab ? "true" : "false")" @onclick="() => _tab = tab">@tab</button> }
-</div>
+<div class="fit">
+<Tabs Items="AllTabs" @bind-Value="_tab" />
 
 @switch (_tab)
 {
@@ -39,26 +37,25 @@
             <section class="pane">
                 @if (_s.Save.HasParty)
                 {
-                    <h2 class="small">Equipe</h2>
-                    <div class="grid">
+                    <div class="grid well party" aria-label="Equipe" role="group">
                         @for (var i = 0; i < 6; i++) { var at = new SlotRef(SlotRef.Party, i); <Slot @key="at" Place="Place.InSave(Id, at)" Mon="Some(at)" /> }
                     </div>
                 }
                 @if (_s.Save.HasBox)
                 {
                     <header class="boxbar">
-                        <button class="step" @onclick="() => _box = (_box + _s.Save.BoxCount - 1) % _s.Save.BoxCount" aria-label="Box anterior">‹</button>
-                        <select value="@_box" @onchange="e => _box = int.Parse((string)e.Value!)" aria-label="Box do save">
+                        <button class="step" @onclick="() => _box = (_box + _s.Save.BoxCount - 1) % _s.Save.BoxCount" aria-label="Box anterior">«</button>
+                        <span class="plate"><select value="@_box" @onchange="e => _box = int.Parse((string)e.Value!)" aria-label="Box do save">
                             @for (var i = 0; i < _s.Save.BoxCount; i++) { <option value="@i">@_s.BoxName(i)</option> }
-                        </select>
-                        <button class="step" @onclick="() => _box = (_box + 1) % _s.Save.BoxCount" aria-label="Próxima box">›</button>
+                        </select></span>
+                        <button class="step" @onclick="() => _box = (_box + 1) % _s.Save.BoxCount" aria-label="Próxima box">»</button>
                     </header>
-                    <div class="grid" style="--cols:@(_s.Save.BoxSlotCount == 20 ? 5 : 6)">
+                    <div class="grid well" style="--cols:@(_s.Save.BoxSlotCount == 20 ? 5 : 6)">
                         @for (var i = 0; i < _s.Save.BoxSlotCount; i++) { var at = new SlotRef(_box, i); <Slot @key="at" Place="Place.InSave(Id, at)" Mon="Some(at)" /> }
                     </div>
                     <div class="row">
-                        <button @onclick="() => Change(s => s.SortBox(_box))">Ordenar pela Pokédex</button>
-                        <button @onclick="LegalizeBox">Legalizar a box</button>
+                        <button @onclick="() => Change(s => s.SortBox(_box))">Ordenar</button>
+                        <button @onclick="LegalizeBox">Legalizar box</button>
                         <label class="button">Importar .pk<InputFile OnChange="ImportMon" class="hidden" multiple /></label>
                     </div>
                 }
@@ -101,16 +98,18 @@
         </section>
         break;
 }
+</div>
 
 @code {
-    private static readonly string[] Tabs = ["Boxes", "Criar", "Eventos", "Treinador", "Mochila", "Arquivo"];
+    private static readonly (string, string)[] AllTabs =
+        [("Boxes", "box"), ("Criar", "create"), ("Eventos", "events"), ("Treinador", "profile"), ("Mochila", "item"), ("Arquivo", "file")];
     [Parameter] public string Id { get; set; } = "";
     private SaveEntry? _entry;
     private SaveSession? _s;
     private string _tab = "Boxes", _error = "";
     private string? _linked;
     private int _box;
-    private bool _conflict, _sure;
+    private bool _conflict, _sure, _exporting;
     private List<BackupInfo> _backups = [];
 
     protected override void OnInitialized() { Library.Changed += Refresh; Ui.Changed += Redraw; }
@@ -172,11 +171,22 @@
     });
 
     private string FileName => Path.GetFileName(_entry!.Doc.FileName) is { Length: > 0 } n ? n : "main";
-    private Task Export() => Ui.RunAsync(() => Platform.SaveFileAsync(FileName, _s!.Write()));
+
+    private Task Export()
+    {
+        if (_s!.IsDS) { _exporting = true; return Task.CompletedTask; }
+        return Send((FileName, _s.Write()));
+    }
+
+    private async Task Send((string Name, byte[] Bytes) file)
+    {
+        await Ui.RunAsync(() => Platform.SaveFileAsync(file.Name, file.Bytes));
+        _exporting = false;
+    }
 
     private Task WriteBack(bool force) => Ui.RunAsync(async () =>
     {
-        _conflict = await Store.WriteLinkedAsync(Id, _s!.Write(), force) == "changed";
+        _conflict = await Store.WriteLinkedAsync(Id, _s!.WriteFor(_linked!), force) == "changed";
         if (!_conflict) Ui.Say($"Gravado em {_linked}. Feche o jogo antes de abrir de novo.");
         await LoadSide();
     });

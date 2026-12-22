@@ -1,0 +1,26 @@
+@* A faixa de título e a linha de situação, no alto de toda tela. *@
+@implements IDisposable
+@inject CloudSync Cloud
+
+<header class="top">
+    <div class="brand"><a href="">PokeBank</a></div>
+    <div class="status">
+        <h1>@Title</h1>
+        @if (Sub.Length > 0) { <i></i><span class="sub">@Sub</span> }
+        <span class="right">
+            @ChildContent
+            @if (Cloud.SignedIn) { <a class="cloud @(Cloud.Error.Length > 0 ? "bad" : "")" href="settings" title="@State" aria-label="@State"></a> }
+        </span>
+    </div>
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Sub { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private string State => Cloud.Error.Length > 0 ? Cloud.Error : Cloud.Busy ? "Sincronizando" : "Sincronizado";
+
+    protected override void OnInitialized() => Cloud.Changed += Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Cloud.Changed -= Refresh;
+}

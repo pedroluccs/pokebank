@@ -47,6 +47,27 @@ public class RealSaveTests
     }
 
     [Theory, MemberData(nameof(Files))]
+    public void Save_de_DS_passa_pelo_DeSmuME_e_volta(string file)
+    {
+        if (Open(file) is not { IsDS: true } s) return;
+        var dsv = SaveSession.Open(s.WriteDsv(), "jogo.dsv", out var error);
+        Assert.Equal("", error);
+        Assert.Equal(s.WriteRaw(), dsv!.WriteRaw());
+        Assert.Equal(s.All().Select(m => m.Mon.EncryptionConstant), dsv.All().Select(m => m.Mon.EncryptionConstant));
+
+        // Editar dentro do .dsv: o rodapé fica igual e o jogo lê a mudança.
+        var (at, mon) = dsv.All().First(m => !dsv.IsLocked(m.At));
+        var pk = mon.Clone();
+        pk.CurrentLevel = 42;
+        dsv.Set(at, pk);
+        var written = dsv.Write();
+        Assert.Equal(s.WriteDsv()[^DeSmuMe.FooterSize..], written[^DeSmuMe.FooterSize..]);
+        var again = SaveSession.Open(written, "jogo.srm", out _)!;
+        Assert.True(again.Save.ChecksumsValid);
+        Assert.Equal(42, again.Get(at).CurrentLevel);
+    }
+
+    [Theory, MemberData(nameof(Files))]
     public void Converte_para_todos_os_outros_saves(string file)
     {
         if (Open(file) is not { } s) return;

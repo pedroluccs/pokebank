@@ -129,6 +129,68 @@ public static class Look
         _ => "#56657a",
     };
 
+    /// <summary>Pokémon da capa, no cartucho da tela inicial.</summary>
+    public static ushort Mascot(GameVersion v) => v switch
+    {
+        GameVersion.RD => 6, GameVersion.GN => 3, GameVersion.BU => 9, GameVersion.YW or GameVersion.GP => 25,
+        GameVersion.GD or GameVersion.HG => 250, GameVersion.SI or GameVersion.SS => 249, GameVersion.C => 245,
+        GameVersion.R or GameVersion.OR => 383, GameVersion.S or GameVersion.AS => 382, GameVersion.E => 384,
+        GameVersion.FR => 6, GameVersion.LG => 3,
+        GameVersion.D or GameVersion.BD => 483, GameVersion.P or GameVersion.SP => 484, GameVersion.Pt => 487,
+        GameVersion.B => 643, GameVersion.W => 644, GameVersion.B2 or GameVersion.W2 => 646,
+        GameVersion.X => 716, GameVersion.Y => 717, GameVersion.SN => 791, GameVersion.MN => 792, GameVersion.US or GameVersion.UM => 800,
+        GameVersion.GE => 133, GameVersion.SW => 888, GameVersion.SH => 889, GameVersion.PLA => 493,
+        GameVersion.SL => 1007, GameVersion.VL => 1008, GameVersion.ZA => 718, _ => 132,
+    };
+
+    /// <summary>Cor do plástico do cartucho de cada console.</summary>
+    public static string Cartridge(EntityContext c) => c switch
+    {
+        EntityContext.Gen1 or EntityContext.Gen2 => "#929cab",
+        EntityContext.Gen3 => "#8b7bd8",
+        EntityContext.Gen4 or EntityContext.Gen5 => "#5a6478",
+        EntityContext.Gen6 or EntityContext.Gen7 => "#c9d0dc",
+        _ => "#d05561",
+    };
+
+    private static readonly string[] TypeColors =
+    [
+        "#8b8c6f", "#b3392f", "#7d72c9", "#8f3f94", "#b08a3a", "#93803a", "#7d8a1f", "#64528c", "#7d7da3",
+        "#d0672a", "#4477d1", "#4f9a3c", "#b8930f", "#d14a76", "#4b9c9a", "#5a3bd1", "#5c4a3f", "#c9658a",
+    ];
+
+    /// <summary>Cor do tipo, escura o bastante para texto branco.</summary>
+    public static string TypeColor(int type) => (uint)type < (uint)TypeColors.Length ? TypeColors[type] : "#4e6a9c";
+
+    /// <summary>Ícone de um item, pelo nome em inglês. Nem todo item tem um.</summary>
+    public static string Item(string name)
+    {
+        var slug = string.Concat(name.ToLowerInvariant().Replace('é', 'e').Replace(' ', '-').Where(c => char.IsAsciiLetterOrDigit(c) || c == '-'));
+        return $"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/{slug}.png";
+    }
+
+    // Os ícones de box são os do PKHeX (GPLv3), como no PKForge, lidos de uma versão fixa do repositório dele.
+    private const string PkHex = "https://raw.githubusercontent.com/kwsch/PKHeX/64cacb530903be80f5048c866e042cd58bc814ba/PKHeX.Drawing.PokeSprite/Resources/img/";
+    private static string BoxUrl(string stem, bool shiny) => $"{PkHex}Big%20{(shiny ? "Shiny" : "Pokemon")}%20Sprites/b_{stem}{(shiny ? "s" : "")}.png";
+
+    public static string Box(ushort species, bool shiny) => BoxUrl(species == 869 ? "869-0-0" : $"{species}", shiny);
+
+    public static string Box(PKM pk)
+    {
+        if (pk.IsEgg) return Sprite(pk);
+        var form = pk.Species is 414 or 664 or 665 or 744 or 778 or 854 or 855 or 892 or 982 or 1012 or 1013 ? 0 : pk.Form;
+        var stem = $"{pk.Species}";
+        if (form != 0)
+        {
+            stem += $"-{form}";
+            if (pk.Species == 25 && pk.Context == EntityContext.Gen6) stem += "c";
+            else if (pk is { Species: 25, Form: 8 } or { Species: 133, Form: 1 }) stem += "p";
+        }
+        if (pk.Gender == 1 && pk.Species is (449 or 450 or 521 or 592 or 593 or 668)) stem += "f";
+        if (pk.Species == 869) stem = $"869-{form}-{(pk as IFormArgument)?.FormArgument ?? 0}";
+        return BoxUrl(stem, pk.IsShiny);
+    }
+
     // Imagens do projeto PokeAPI e do Pokémon Showdown. Não ficam no repositório.
     public static string Sprite(ushort species, bool shiny) =>
         $"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{(shiny ? "shiny/" : "")}{species}.png";

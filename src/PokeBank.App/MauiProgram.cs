@@ -25,7 +25,7 @@ public sealed class MobileApp : Application
         view.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(UI.App) });
         view.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(HeadOutlet) });
         var page = new ContentPage { Content = view };
-        page.SetAppThemeColor(VisualElement.BackgroundColorProperty, Color.FromArgb("#e9edf1"), Color.FromArgb("#0f141b"));
+        page.BackgroundColor = Color.FromArgb("#14121d");
 #if IOS
         // A página usa a tela toda e respeita o recorte pelo CSS (safe-area-inset).
         page.SafeAreaEdges = SafeAreaEdges.None;

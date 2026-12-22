@@ -2,12 +2,12 @@
 @inject Ui Ui
 
 @if (_all.Count == 0) { <p>O PKHeX não tem eventos guardados para este jogo.</p> return; }
-<input type="search" placeholder="Buscar entre @_all.Count eventos" aria-label="Buscar evento" @bind="_text" @bind:event="oninput" />
+<input type="search" class="search" placeholder="Buscar entre @_all.Count eventos" aria-label="Buscar evento" @bind="_text" @bind:event="oninput" />
 <div class="list">
     @foreach (var g in Matches)
     {
         <button class="line" @key="g" @onclick="() => Receive(g)">
-            <img src="@Look.Sprite(g.Species, g.IsShiny)" alt="" loading="lazy" />
+            <img src="@Look.Box(g.Species, g.IsShiny)" alt="" loading="lazy" />
             <b>@Names.Species(g.Species) @(g.IsShiny ? "★" : "")</b>
             <span>Nível @g.Level@(g.OriginalTrainerName.Length > 0 ? $", treinador {g.OriginalTrainerName}" : "")</span>
             <small>@g.CardTitle</small>

@@ -5,15 +5,14 @@
 @if (_box is not null)
 {
     <section class="pane" aria-label="Banco">
-        @if (!Manage) { <h2 class="small">Banco</h2> }
         <header class="boxbar">
-            <button class="step" @onclick="() => Step(-1)" aria-label="Box anterior">‹</button>
-            <select value="@_box.Id" @onchange="e => _id = (string)e.Value!" aria-label="Box do banco">
-                @foreach (var b in Library.Boxes) { <option value="@b.Id">@b.Name</option> }
-            </select>
-            <button class="step" @onclick="() => Step(1)" aria-label="Próxima box">›</button>
+            <button class="step" @onclick="() => Step(-1)" aria-label="Box anterior">«</button>
+            <span class="plate"><select value="@_box.Id" @onchange="e => _id = (string)e.Value!" aria-label="Box do banco">
+                @foreach (var b in Library.Boxes) { <option value="@b.Id">@(Manage ? b.Name : $"Banco · {b.Name}")</option> }
+            </select></span>
+            <button class="step" @onclick="() => Step(1)" aria-label="Próxima box">»</button>
         </header>
-        <div class="grid">
+        <div class="grid well">
             @for (var i = 0; i < Library.BankSlots; i++)
             {
                 var place = Place.InBank(_box.Id, i);

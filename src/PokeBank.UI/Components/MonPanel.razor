@@ -3,20 +3,19 @@
 @inject IPlatform Platform
 @inject BrowserStore Store
 
-<aside class="panel" aria-label="Detalhes">
-    <header>
-        <img class="big" src="@Look.Sprite(Mon)" alt="" onerror="this.onerror=null;this.src='@Look.Sprite(Mon.Species, Mon.IsShiny)'" />
-        <div>
-            <h2>@(Mon.IsEgg ? "Ovo" : Mon.Nickname) @if (Mon.IsShiny) { <span class="shinytext" title="Shiny">★</span> }</h2>
-            <p class="muted">@($"{Names.Species(Mon.Species)} {Names.Form(Mon)}".Trim()), nível @Mon.CurrentLevel</p>
-            <p class="muted">Treinador @Mon.OriginalTrainerName, veio de @Names.Game(Mon.Version)</p>
-        </div>
-        <button class="close" @onclick="() => Ui.Select(null)" aria-label="Fechar">✕</button>
+<aside class="panel" aria-label="Detalhes" style="--type:@Look.TypeColor(_types.FirstOrDefault())">
+    <header class="nameplate">
+        <h2><span>@(Mon.IsEgg ? "Ovo" : Mon.Nickname)</span></h2>
+        <b>Lv. @Mon.CurrentLevel</b>
+        @if (Mon.IsShiny) { <span class="star" title="Shiny">★</span> }
+        @if (Mon.Gender < 2) { <span class="sex g@(Mon.Gender)" title="@(Mon.Gender == 0 ? "Macho" : "Fêmea")">@(Mon.Gender == 0 ? "♂" : "♀")</span> }
+        <button class="close" @onclick="() => Ui.Select(null)" aria-label="Fechar"><Icon Name="close" /></button>
     </header>
+    <div class="subplate"><span><b>@($"{Names.Species(Mon.Species)} {Names.Form(Mon)}".Trim())</b></span><small>De @Names.Game(Mon.Version)</small></div>
 
     @if (_edit is not null)
     {
-        <MonEditor Mon="_edit" Save="Context" />
+        <MonEditor Mon="_edit" Save="Context" Tab="@_tab" />
         <div class="row end sticky">
             <button @onclick="() => _edit = null">Cancelar</button>
             <button class="primary" @onclick="SaveEdit">Salvar</button>
@@ -24,39 +23,75 @@
     }
     else
     {
-        <p class="verdict @(_legal.Valid ? "ok" : "bad")">@(_legal.Valid ? "Legal" : "Tem problemas de legalidade")</p>
-        @if (!_legal.Valid) { <details><summary>Ver motivos</summary><pre>@_legal.Report</pre></details> }
+        <div class="card2">
+            <div class="portrait"><img src="@Look.Sprite(Mon)" alt="" onerror="this.onerror=null;this.src='@Look.Sprite(Mon.Species, Mon.IsShiny)'" /></div>
+            <dl class="rows">
+                <dt>No.</dt><dd>@Mon.Species.ToString("000")</dd>
+                <dt>Tipo</dt><dd>@foreach (var t in _types) { <span class="type" style="--type:@Look.TypeColor(t)">@Names.Type(t)</span> }</dd>
+                <dt>Legal</dt><dd class="@(_legal.Valid ? "ok" : "bad")">@(_legal.Valid ? "Sim" : "Não")</dd>
+            </dl>
+        </div>
+        @if (!_legal.Valid) { <details><summary>Ver problemas de legalidade</summary><pre>@_legal.Report</pre></details> }
 
         <div class="actions">
             <button class="primary" @onclick="() => Ui.Hold(Place)">Mover</button>
             <button @onclick="() => _edit = Mon.Clone()">Editar</button>
             @if (!_legal.Valid) { <button @onclick="Fix">Legalizar</button> }
-            @if (!Place.IsBank) { <button @onclick="ToBank">Guardar no banco</button> }
+            @if (!Place.IsBank) { <button @onclick="ToBank" title="Guardar no banco">Guardar</button> }
         </div>
 
-        <table class="stats">
-            <thead><tr><th></th><th>Base</th><th>IV</th><th>EV</th><th>Total</th></tr></thead>
-            <tbody>
-                @foreach (var (name, i) in MonEditor.StatOrder)
-                {
-                    <tr><th>@name</th><td>@Base(i)</td><td>@Mon.GetIV(i)</td><td>@Mon.GetEV(i)</td><td>@_stats[i]</td></tr>
-                }
-            </tbody>
-        </table>
-        <dl>
-            @if (Mon.Format >= 3)
-            {
-                <dt>Natureza</dt><dd>@Names.Nature(Mon.Nature)</dd>
-                <dt>Habilidade</dt><dd>@Names.Ability(Mon.Ability)</dd>
-                <dt>Bola</dt><dd>@Names.Ball(Mon.Ball)</dd>
-                <dt>Capturado em</dt><dd>@Names.Location(Mon, false)</dd>
-            }
-            @if (Mon.HeldItem > 0) { <dt>Item</dt><dd>@Names.Item(Mon)</dd> }
-            <dt>Golpes</dt>
-            <dd>@string.Join(", ", new[] { Mon.Move1, Mon.Move2, Mon.Move3, Mon.Move4 }.Where(m => m > 0).Select(m => Names.Move(m)))</dd>
-            @if (Library.HistoryOf(Mon) is { } h) { <dt>Já passou por</dt><dd>@string.Join(", ", h.Games.Distinct())</dd> }
-        </dl>
-        <div class="row">
+        <Tabs Items="MonEditor.AllTabs" @bind-Value="_tab" />
+        @switch (_tab)
+        {
+            case "Atributos":
+                <Radar Values="MonEditor.HexOrder.Select(i => (int)_stats[i]).ToArray()" />
+                <table class="stats">
+                    <thead><tr><th></th><th>Base</th><th>IV</th><th>EV</th><th>Total</th></tr></thead>
+                    <tbody>
+                        @foreach (var (name, i) in MonEditor.StatOrder)
+                        {
+                            <tr><th>@name</th><td>@Base(i)</td><td>@Mon.GetIV(i)</td><td>@Mon.GetEV(i)</td><td>@_stats[i]</td></tr>
+                        }
+                    </tbody>
+                </table>
+                break;
+            case "Golpes":
+                <div class="moves">
+                    @foreach (var move in new[] { Mon.Move1, Mon.Move2, Mon.Move3, Mon.Move4 }.Where(m => m > 0))
+                    {
+                        var type = Names.MoveType(move, Mon.Context);
+                        <div style="--type:@Look.TypeColor(type)"><b>@Names.Move(move)</b><span class="type">@Names.Type(type)</span></div>
+                    }
+                </div>
+                break;
+            case "Origem":
+                <dl class="rows">
+                    <dt>Treinador</dt><dd>@Mon.OriginalTrainerName</dd>
+                    <dt>ID</dt><dd>@Mon.DisplayTID</dd>
+                    <dt>Jogo</dt><dd>@Names.Game(Mon.Version)</dd>
+                    @if (Mon.Format >= 3)
+                    {
+                        <dt>Local</dt><dd>@Names.Location(Mon, false)</dd>
+                        <dt>Nível</dt><dd>@Mon.MetLevel</dd>
+                    }
+                    @if (Mon.MetDate is { } met) { <dt>Data</dt><dd>@met.ToString("dd/MM/yyyy")</dd> }
+                    @if (Library.HistoryOf(Mon) is { } h) { <dt>Já passou por</dt><dd>@string.Join(", ", h.Games.Distinct())</dd> }
+                </dl>
+                break;
+            default:
+                <dl class="rows">
+                    @if (Mon.Format >= 3)
+                    {
+                        <dt>Natureza</dt><dd>@Names.Nature(Mon.Nature)</dd>
+                        <dt>Habilidade</dt><dd>@Names.Ability(Mon.Ability)</dd>
+                    }
+                    @if (Mon.Format >= 2) { <dt>Item</dt><dd>@(Mon.HeldItem > 0 ? Names.Item(Mon) : "Nenhum")</dd> }
+                    <dt>Amizade</dt><dd>@Mon.CurrentFriendship</dd>
+                    @if (Mon.Format >= 3) { <dt>Bola</dt><dd>@Names.Ball(Mon.Ball)</dd> }
+                </dl>
+                break;
+        }
+        <div class="row foot">
             <button @onclick="Export">Exportar .@Mon.Extension</button>
             <button @onclick="Copy">Copiar Showdown</button>
             @if (!_sure) { <button class="danger" @onclick="() => _sure = true">Soltar</button> }
@@ -70,6 +105,8 @@
     [Parameter, EditorRequired] public PKM Mon { get; set; } = null!;
     private PKM? _edit, _shown;
     private bool _sure;
+    private string _tab = "Geral";
+    private int[] _types = [];
     private (bool Valid, string Report) _legal;
     private ushort[] _stats = new ushort[6];
     private SaveFile? _blank;
@@ -83,6 +120,7 @@
         _shown = Mon.Clone();
         _legal = Legality.Analyze(Mon);
         _stats = Mon.GetStats(Mon.PersonalInfo);
+        _types = Names.Types(Mon).ToArray();
         _sure = false;
     }
 

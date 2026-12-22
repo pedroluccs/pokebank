@@ -1,0 +1,15 @@
+@* Abas inclinadas com ícone. Em telas estreitas só a escolhida mostra o nome. *@
+<div class="tabs" role="tablist">
+    @foreach (var (name, icon) in Items)
+    {
+        <button role="tab" aria-selected="@(Value == name ? "true" : "false")" aria-label="@name" title="@name" @onclick="() => ValueChanged.InvokeAsync(name)">
+            <span><Icon Name="@icon" /><b>@name</b></span>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<(string Name, string Icon)> Items { get; set; } = [];
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+}

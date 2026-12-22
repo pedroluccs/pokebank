@@ -5,15 +5,7 @@
 @inject NavigationManager Nav
 
 <PageTitle>Saves, PokeBank</PageTitle>
-<h1>Seus saves</h1>
-
-<div class="row">
-    @if (_canLink) { <button class="primary" @onclick="PickLinked">Abrir save</button> <button @onclick="PickFolder">Procurar numa pasta</button> }
-    else
-    {
-        <label class="button primary">Abrir save<InputFile OnChange="Upload" class="hidden" /></label>
-    }
-</div>
+<Top Title="Saves" Sub="@(Library.Saves.Count() is var n && n == 1 ? "1 jogo" : $"{n} jogos")" />
 
 @if (_ask is { } ask)
 {
@@ -40,20 +32,36 @@
 
 @if (!Library.Saves.Any())
 {
-    <div class="hint">
+    <div class="card">
         <p>Abra o arquivo de save de qualquer jogo principal, do Red e Blue ao Legends Z-A.</p>
-        <p class="muted">No iPhone ele costuma estar no app Arquivos, na pasta do emulador. No Switch desbloqueado, use o JKSV ou o Checkpoint e copie o arquivo <code>main</code> ou <code>SaveData.bin</code>.</p>
+        <p class="muted">DeSmuME: a pasta Battery, arquivo <code>.dsv</code>. Manic EMU: segure o dedo no jogo e escolha exportar save. Switch desbloqueado: JKSV ou Checkpoint, arquivo <code>main</code> ou <code>SaveData.bin</code>.</p>
     </div>
 }
-<div class="saves">
-    @foreach (var s in Library.Saves)
+else
+{
+    <h2 class="label">Jogos</h2>
+    <div class="games">
+        @foreach (var s in Library.Saves)
+        {
+            <a class="game" href="save/@s.Id">
+                <span class="cart" style="--cart:@Look.Cartridge(s.Version.Context);--game:@Look.Color(s.Version)"><span><img src="@Look.Sprite(Look.Mascot(s.Version), false)" alt="" /></span></span>
+                <b>@s.Doc.Name</b>
+                <span>@s.Doc.Trainer · @s.Doc.PlayTime</span>
+                <small>@s.Doc.Count Pokémon</small>
+            </a>
+        }
+    </div>
+}
+<div class="menu">
+    @if (_canLink)
     {
-        <a class="save" href="save/@s.Id" style="--game:@Look.Color(s.Version)">
-            <b>@s.Doc.Name</b>
-            <span>@s.Doc.Trainer, ID @s.Doc.TrainerId</span>
-            <span>@s.Doc.Count Pokémon, @s.Doc.PlayTime</span>
-        </a>
+        <button @onclick="PickLinked"><Icon Name="sdcard" />Abrir save</button>
+        <button @onclick="PickFolder"><Icon Name="import" />Procurar numa pasta</button>
     }
+    else { <label class="button"><Icon Name="sdcard" />Abrir save<InputFile OnChange="Upload" class="hidden" /></label> }
+    <a class="button" href="bank"><Icon Name="bank" />Banco</a>
+    <a class="button" href="dex"><Icon Name="pokedex" />Pokédex</a>
+    <a class="button" href="settings"><Icon Name="settings" />Ajustes</a>
 </div>
 
 @code {

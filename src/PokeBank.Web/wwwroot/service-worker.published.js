@@ -3,7 +3,7 @@ self.importScripts('./service-worker-assets.js');
 
 const appCache = 'app-' + self.assetsManifest.version;
 const spriteCache = 'sprites';
-const include = [/\.dll$/, /\.wasm$/, /\.html$/, /\.js$/, /\.css$/, /\.png$/, /\.dat$/, /\.json$/, /\.webmanifest$/];
+const include = [/\.dll$/, /\.wasm$/, /\.html$/, /\.js$/, /\.css$/, /\.ttf$/, /\.png$/, /\.dat$/, /\.json$/, /\.webmanifest$/];
 const scope = self.registration.scope;
 
 self.addEventListener('install', event => event.waitUntil((async () => {
@@ -20,7 +20,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  if (/^https:\/\/(raw\.githubusercontent\.com\/PokeAPI|play\.pokemonshowdown\.com)\//.test(request.url)) event.respondWith(sprite(request));
+  if (/^https:\/\/(raw\.githubusercontent\.com\/(PokeAPI|kwsch)|play\.pokemonshowdown\.com)\//.test(request.url)) event.respondWith(sprite(request));
   else if (request.url.startsWith(scope)) event.respondWith(app(request));
 });
 

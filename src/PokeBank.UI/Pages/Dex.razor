@@ -1,29 +1,42 @@
 @page "/dex"
 @inject Library Library
 <PageTitle>Pokédex, PokeBank</PageTitle>
-<h1>Pokédex viva</h1>
-<p>Você tem <b>@_owned.Count(o => !_shiny || o.Value.Shiny)</b> de @Last@(_shiny ? " em versão shiny" : ""), somando todos os saves e o banco.</p>
-<div class="row">
-    <select @bind="_gen" aria-label="Geração">@for (var i = 1; i <= 9; i++) { <option value="@i">Geração @i</option> }</select>
-    <label class="check"><input type="checkbox" @bind="_shiny" /> Só shiny</label>
-    <label class="check"><input type="checkbox" @bind="_missing" /> Só o que falta</label>
-</div>
-<div class="dex">
-    @foreach (var id in Enumerable.Range(Starts[_gen - 1], Starts[_gen] - Starts[_gen - 1]))
+<Top Title="Pokédex viva" Sub="@($"{Count(1, Last)} de {Last}{(_shiny ? " shiny" : "")}")" />
+<div class="chips" role="group" aria-label="Geração">
+    @for (var i = 1; i <= 9; i++)
     {
-        var have = _owned.TryGetValue(id, out var o) && (!_shiny || o.Shiny);
-        if (have && _missing) continue;
-        <div class="@(have ? "have" : "")" @key="id" title="@(have ? string.Join(", ", o.Where) : "Falta")">
-            <img src="@Look.Sprite((ushort)id, _shiny)" alt="" loading="lazy" />
-            <span>@Names.Species(id)</span><small>@(have ? string.Join(", ", o.Where) : "Falta")</small>
-        </div>
+        var g = i;
+        <button aria-pressed="@(_gen == g ? "true" : "false")" @onclick="() => (_gen, _picked) = (g, 0)">@Roman[g - 1] <small>@Count(Starts[g - 1], Starts[g] - 1)/@(Starts[g] - Starts[g - 1])</small></button>
     }
 </div>
+<div class="chips">
+    <button aria-pressed="@(_shiny ? "true" : "false")" @onclick="() => _shiny = !_shiny">★ Só shiny</button>
+    <button aria-pressed="@(_missing ? "true" : "false")" @onclick="() => _missing = !_missing">Só o que falta</button>
+</div>
+<h2 class="section"><span>@Roman[_gen - 1] · @Regions[_gen - 1]</span></h2>
+<div class="dex well">
+    @foreach (var id in Enumerable.Range(Starts[_gen - 1], Starts[_gen] - Starts[_gen - 1]))
+    {
+        var have = Has(id);
+        if (have && _missing) continue;
+        <button class="@(have ? "have" : "") @(_picked == id ? "on" : "")" @key="id" @onclick="() => _picked = id" aria-label="@Names.Species(id), @(have ? "você tem" : "falta")">
+            <img src="@Look.Box((ushort)id, _shiny)" alt="" loading="lazy" />
+            <small>@id.ToString("000")</small>
+            @if (have && _owned[id].Shiny) { <span class="shiny" aria-hidden="true">★</span> }
+        </button>
+    }
+</div>
+@if (_picked > 0) { <div class="info" role="status">#@_picked.ToString("000") @Names.Species(_picked) · @(Has(_picked) ? string.Join(", ", _owned[_picked].Where) : "Falta")</div> }
+
 @code {
     private const int Last = 1025;
     private static readonly int[] Starts = [1, 152, 252, 387, 494, 650, 722, 810, 906, Last + 1];
     private Dictionary<int, (bool Shiny, List<string> Where)> _owned = [];
-    private int _gen = 1;
+    private static readonly string[] Roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+    private static readonly string[] Regions = ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar e Hisui", "Paldea"];
+    private int _gen = 1, _picked;
     private bool _shiny, _missing;
+    private bool Has(int id) => _owned.TryGetValue(id, out var o) && (!_shiny || o.Shiny);
+    private int Count(int from, int to) => _owned.Keys.Count(id => id >= from && id <= to && Has(id));
     protected override void OnInitialized() => _owned = Library.Owned();
 }

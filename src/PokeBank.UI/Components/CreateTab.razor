@@ -2,7 +2,7 @@
 @inject Ui Ui
 
 <div class="card form">
-    <label>Cole um ou mais Pokémon no formato do Showdown
+    <label class="stack">Cole um ou mais Pokémon no formato do Showdown
         <textarea rows="10" @bind="_text" spellcheck="false" placeholder="Garchomp @@ Leftovers&#10;Ability: Rough Skin&#10;Shiny: Yes&#10;EVs: 252 Atk / 252 Spe&#10;Jolly Nature&#10;- Earthquake"></textarea></label>
     <div class="row"><button class="primary" @onclick="Create" disabled="@string.IsNullOrWhiteSpace(_text)">Criar em @Session.BoxName(Box)</button></div>
     <p class="muted">Cada um é criado a partir de um encontro real deste jogo, com o seu treinador, e só entra se for legal.</p>
@@ -10,7 +10,7 @@
 </div>
 <details class="card form">
     <summary>Edição em lote (avançado)</summary>
-    <label>Instruções do PKHeX, aplicadas a todos os Pokémon do save
+    <label class="stack">Instruções do PKHeX, aplicadas a todos os Pokémon do save
         <textarea rows="5" @bind="_batch" spellcheck="false" placeholder="=Species=25&#10;.CurrentLevel=100"></textarea></label>
     <div class="row"><button @onclick="Batch" disabled="@string.IsNullOrWhiteSpace(_batch)">Aplicar</button></div>
     <p class="muted">Linhas com <code>=</code> filtram, linhas com <code>.</code> alteram.</p>

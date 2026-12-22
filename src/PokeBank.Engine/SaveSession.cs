@@ -20,7 +20,12 @@ public sealed class SaveSession
 
     public SaveFile Save { get; }
 
-    private SaveSession(SaveFile save) => Save = save;
+    private readonly Wrapper _wrapper;
+
+    private SaveSession(SaveFile save, Wrapper? wrapper = null) => (Save, _wrapper) = (save, wrapper ?? Wrapper.None);
+
+    /// <summary>Save de cartucho de DS (Diamond até White 2), que os emuladores guardam em formatos diferentes.</summary>
+    public bool IsDS => Save is SAV4 or SAV5;
 
     /// <summary>Abre um save, ou devolve null com o motivo em <paramref name="error"/>.</summary>
     public static SaveSession? Open(byte[] file, string? fileName, out string error)
@@ -28,10 +33,15 @@ public sealed class SaveSession
         error = "Este arquivo não é um save de Pokémon que eu reconheça.";
         try
         {
-            var raw = Unzip(file);
+            if (DeSmuMe.IsState(file))
+            {
+                error = "Isto é um save state do DeSmuME, não o save do jogo. Salve pelo menu do próprio jogo e abra o arquivo .dsv.";
+                return null;
+            }
+            var (raw, wrapper) = Wrapper.Open(Unzip(file));
             if (Parse(raw, fileName) is not { } sav) return null;
             error = Unsafe(sav, raw, fileName) ?? "";
-            return error == "" ? new SaveSession(sav) : null;
+            return error == "" ? new SaveSession(sav, wrapper) : null;
         }
         catch (Exception e) when (e is KeyNotFoundException or ArgumentException or IndexOutOfRangeException or InvalidDataException or InvalidOperationException)
         {
@@ -74,7 +84,23 @@ public sealed class SaveSession
 
     public static SaveSession Blank(GameVersion version, string trainer = "Trainer") => new(BlankSaveFile.Get(version, trainer));
 
-    public byte[] Write() => Save.Write().ToArray();
+    /// <summary>O arquivo no mesmo formato em que chegou.</summary>
+    public byte[] Write() => _wrapper.Wrap(Save.Write().ToArray());
+
+    /// <summary>O save puro, sem o rodapé do DeSmuME: melonDS, flashcards e consoles.</summary>
+    public byte[] WriteRaw() => Save.Write().ToArray();
+
+    /// <summary>O .dsv que o DeSmuME do PC e o Manic EMU leem. Só para <see cref="IsDS"/>.</summary>
+    public byte[] WriteDsv()
+    {
+        if (_wrapper.Footer.Length > 0) return Write();
+        var raw = WriteRaw();
+        return [.. raw, .. DeSmuMe.Footer(raw.Length)];
+    }
+
+    /// <summary>Conteúdo para gravar num arquivo com este nome. Um .dsv sem rodapé seria apagado pelo DeSmuME.</summary>
+    public byte[] WriteFor(string fileName) =>
+        IsDS && fileName.EndsWith(".dsv", StringComparison.OrdinalIgnoreCase) ? WriteDsv() : Write();
 
     /// <summary>Regras de legalidade que dependem do save aberto (era Game Boy, Virtual Console).</summary>
     public void Activate() => ParseSettings.InitFromSaveFileData(Save);

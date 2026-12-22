@@ -1,8 +1,6 @@
 @if (_src is not null)
 {
-    <div class="tabs" role="tablist">
-        @foreach (var tab in Tabs) { <button role="tab" aria-selected="@(_tab == tab ? "true" : "false")" @onclick="() => _tab = tab">@tab</button> }
-    </div>
+    <Tabs Items="AllTabs" @bind-Value="_tab" />
     <div class="form">
         @if (_tab == "Geral")
         {
@@ -97,18 +95,21 @@
 
 @code {
     public static readonly (string, int)[] StatOrder = [("HP", 0), ("Atk", 1), ("Def", 2), ("SpA", 4), ("SpD", 5), ("Spe", 3)];
-    private static readonly string[] Tabs = ["Geral", "Atributos", "Golpes", "Origem"];
+    /// <summary>HP no alto e os outros no sentido horário, como nos jogos.</summary>
+    public static readonly int[] HexOrder = [0, 1, 2, 3, 5, 4];
+    public static readonly (string, string)[] AllTabs = [("Geral", "info"), ("Atributos", "stats"), ("Golpes", "moves"), ("Origem", "map")];
 
     [Parameter, EditorRequired] public PKM Mon { get; set; } = null!;
     [Parameter, EditorRequired] public SaveFile Save { get; set; } = null!;
     [Inject] private Ui Ui { get; set; } = null!;
     private FilteredGameDataSource? _src;
-    private string _tab = "Geral";
+    [Parameter] public string Tab { get; set; } = "Geral";
+    private string _tab = "";
     private string[] _forms = [];
     private int _abilitySlot => Mon.AbilityNumber switch { 4 => 2, 2 => 1, _ => 0 };
     private int EvTotal => Enumerable.Range(0, 6).Sum(Mon.GetEV);
 
-    protected override void OnInitialized() => _src = new FilteredGameDataSource(Save, GameInfo.Sources, false);
+    protected override void OnInitialized() => (_src, _tab) = (new FilteredGameDataSource(Save, GameInfo.Sources, false), Tab);
 
     protected override void OnParametersSet() => LoadForms();
 

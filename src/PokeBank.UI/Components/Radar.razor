@@ -1,0 +1,20 @@
+<svg class="radar" viewBox="0 0 220 170" aria-hidden="true">
+    <polygon class="web" points="@Points(1)" /><polygon class="web" points="@Points(.66)" /><polygon class="web" points="@Points(.33)" />
+    <polygon class="shape" points="@Points(null)" />
+    @for (var i = 0; i < 6; i++) { var (x, y) = At(i, 1.2); @((MarkupString)$"<text x='{N(x)}' y='{N(y + 5)}' text-anchor='middle'>{Labels[i]}</text>") }
+</svg>
+
+@code {
+    /// <summary>HP, Atk, Def, Spe, SpD, SpA.</summary>
+    [Parameter, EditorRequired] public int[] Values { get; set; } = [];
+    private static readonly string[] Labels = ["HP", "Atk", "Def", "Spe", "SpD", "SpA"];
+
+    private static (double X, double Y) At(int i, double size) => (110 + Math.Sin(i * Math.PI / 3) * 64 * size, 85 - Math.Cos(i * Math.PI / 3) * 64 * size);
+    private static string N(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string Points(double? size) => string.Join(' ', Enumerable.Range(0, 6).Select(i =>
+    {
+        var (x, y) = At(i, size ?? Values[i] / (double)Math.Max(1, Values.Max()));
+        return $"{N(x)},{N(y)}";
+    }));
+}

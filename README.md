@@ -59,9 +59,21 @@ Em **Settings → Secrets and variables → Actions**, crie `ANDROID_KEYSTORE_BA
 
 ## Onde fica o save
 
-- **Emuladores no PC:** o arquivo `.sav` ou `.srm` (GBA, DS), ou o arquivo `main` da pasta de saves do jogo (3DS e Switch). Feche o jogo antes de abrir e de gravar.
+- **DeSmuME no PC:** o arquivo `.dsv` da pasta `Battery`.
+- **Manic EMU no iPhone:** segure o dedo no jogo e escolha exportar ou importar save. Pelo app Arquivos, os saves de DS ficam em `3DS/sdmc/saves/nds`.
+- **Outros emuladores no PC:** o arquivo `.sav` ou `.srm` (GBA, DS), ou o arquivo `main` da pasta de saves do jogo (3DS e Switch). Feche o jogo antes de abrir e de gravar.
 - **Switch:** exige console desbloqueado. Copie o save com JKSV ou Checkpoint, edite o `main` (ou `SaveData.bin`, no BDSP) e restaure. O Switch 2 não tem acesso aos saves hoje; a compatibilidade vale para os mesmos arquivos vindos de outro lugar.
 - **3DS e DS:** Checkpoint, TWiLight Menu++ ou o arquivo do flashcard.
+
+### DS entre o PC e o iPhone
+
+O DeSmuME guarda o save com um rodapé de 122 bytes, e apaga um `.dsv` que chega sem ele. O Manic EMU usa o mesmo conteúdo no núcleo DeSmuME. O PokeBank preserva esse rodapé ao gravar e o cria quando falta, então o mesmo save vai e volta:
+
+1. Abra o `.dsv` (ou o `.srm` do Manic EMU) no PokeBank. Com a sincronização ligada, ele aparece no outro aparelho.
+2. Toque em **Exportar** e escolha **DeSmuME e Manic EMU**. O nome do arquivo tem que ser igual ao da ROM.
+3. Coloque na pasta `Battery` ou importe no Manic EMU, sempre com o jogo fechado.
+
+Save states (`.dst`, `.ds1`) não servem: salve pelo menu do próprio jogo.
 
 Faça uma cópia do save antes. O PokeBank também guarda backups no aparelho.
 
@@ -92,6 +104,8 @@ Para testar com saves de verdade, aponte `POKEBANK_SAVES` para uma pasta. Não e
 
 ## Licença e créditos
 
-[GPLv3](LICENSE), a mesma do PKHeX. Usa PKHeX.Core (kwsch e colaboradores), [Auto Legality Mod](https://github.com/santacrab2/PKHeX-Plugins) (MIT) e código de conversão adaptado do PKForge. As imagens dos Pokémon vêm do [PokeAPI](https://github.com/PokeAPI/sprites) e do [Pokémon Showdown](https://pokemonshowdown.com) e não fazem parte deste repositório.
+[GPLv3](LICENSE), a mesma do PKHeX. Usa PKHeX.Core (kwsch e colaboradores), [Auto Legality Mod](https://github.com/santacrab2/PKHeX-Plugins) (MIT) e código de conversão adaptado do PKForge. As imagens dos Pokémon vêm do [PokeAPI](https://github.com/PokeAPI/sprites), do PKHeX e do [Pokémon Showdown](https://pokemonshowdown.com) e não fazem parte deste repositório.
+
+O visual segue o do [PKForge](https://github.com/sofianeelhor/PKForge) (GPLv3), criado por spritedmistery sobre o do PKSM. Os ícones em `src/PokeBank.UI/wwwroot/ui` vêm dele. A fonte NDS12 é de [Caveras](http://fontstruct.com/fontstructors/caveras), sob [CC BY-NC-SA 3.0](http://creativecommons.org/licenses/by-nc-sa/3.0/): **não pode ser usada comercialmente**, ao contrário do resto do projeto.
 
 Projeto de fã, sem ligação com Nintendo, Creatures, Game Freak ou The Pokémon Company.

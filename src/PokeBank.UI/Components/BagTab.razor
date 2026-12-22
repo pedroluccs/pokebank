@@ -2,17 +2,21 @@
 @inject Ui Ui
 
 @if (_bag is null || _bag.Pouches.Count == 0) { <p>Este save não tem mochila editável.</p> return; }
-<div class="row">
-    <select value="@_pouch" @onchange="e => _pouch = int.Parse((string)e.Value!)" aria-label="Bolso">
-        @for (var i = 0; i < _bag.Pouches.Count; i++) { <option value="@i">@Title(_bag.Pouches[i].Type)</option> }
-    </select>
-    <input type="search" placeholder="Buscar item" aria-label="Buscar item" @bind="_text" @bind:event="oninput" />
+<div class="pouches" role="tablist" aria-label="Bolsos">
+    @for (var i = 0; i < _bag.Pouches.Count; i++)
+    {
+        var n = i;
+        var type = _bag.Pouches[n].Type;
+        <button role="tab" aria-selected="@(_pouch == n ? "true" : "false")" title="@Title(type)" aria-label="@Title(type)" @onclick="() => _pouch = n"><span><Icon Name="@Symbol(type)" /></span></button>
+    }
 </div>
+<h2 class="section"><span>@Title(Pouch.Type)</span></h2>
+<input type="search" class="search" placeholder="Buscar item" aria-label="Buscar item" @bind="_text" @bind:event="oninput" />
 <div class="list">
     @foreach (var (id, count) in Rows)
     {
-        <label class="line static" @key="(_pouch, id)"><b>@Item(id)</b>
-            <input type="number" min="0" max="@_bag.GetMaxCount(Pouch.Type, id)" value="@count" @onchange="e => Set(id, e)" /></label>
+        <label class="line item @(count > 0 ? "have" : "")" @key="(_pouch, id)"><img src="@Look.Item(Item(id))" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /><b>@Item(id)</b>
+            <span class="times">×</span><input type="number" min="0" max="@_bag.GetMaxCount(Pouch.Type, id)" value="@count" @onchange="e => Set(id, e)" /></label>
     }
 </div>
 
@@ -61,6 +65,14 @@
         bag.CopyTo(s.Save);
         return null;
     }));
+
+    private static string Symbol(InventoryType t) => t switch
+    {
+        InventoryType.KeyItems => "key", InventoryType.TMHMs => "moves", InventoryType.Medicine => "heal", InventoryType.Berries => "nature",
+        InventoryType.Balls => "ball", InventoryType.BattleItems => "battle", InventoryType.MailItems => "inbox", InventoryType.PCItems => "box",
+        InventoryType.ZCrystals => "type", InventoryType.Candy => "rarity", InventoryType.Treasure => "records",
+        InventoryType.Ingredients => "fill", InventoryType.MegaStones => "evolve", _ => "item",
+    };
 
     private static string Title(InventoryType t) => t switch
     {

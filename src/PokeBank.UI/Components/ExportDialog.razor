@@ -1,0 +1,25 @@
+@* Os emuladores de DS guardam o mesmo save em formatos diferentes. *@
+<div class="veil" @onclick="OnClose"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="et">
+    <h2 id="et">Exportar save</h2>
+    <div class="form">
+        <label class="stack">Nome do arquivo, igual ao da ROM <input @bind="_name" @bind:event="oninput" maxlength="120" spellcheck="false" autocapitalize="off" /></label>
+    </div>
+    <button class="option" disabled="@(Clean.Length == 0)" @onclick="@(() => OnExport.InvokeAsync((Clean + ".dsv", Session.WriteDsv())))">
+        <Icon Name="game" /><span><b>DeSmuME e Manic EMU</b><small>@(Clean).dsv</small></span></button>
+    <button class="option" disabled="@(Clean.Length == 0)" @onclick="@(() => OnExport.InvokeAsync((Clean + ".sav", Session.WriteRaw())))">
+        <Icon Name="sdcard" /><span><b>melonDS, flashcard ou console</b><small>@(Clean).sav</small></span></button>
+    <p class="muted">No DeSmuME, copie para a pasta Battery. No Manic EMU, segure o dedo no jogo e escolha importar save. Nos dois, feche o jogo antes.</p>
+    <div class="row end"><button @onclick="OnClose">Cancelar</button></div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SaveSession Session { get; set; } = null!;
+    [Parameter, EditorRequired] public string FileName { get; set; } = "";
+    [Parameter] public EventCallback<(string Name, byte[] Bytes)> OnExport { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private string _name = "";
+    private string Clean => string.Concat(_name.Trim().Where(c => !"\\/:*?\"<>|".Contains(c)));
+
+    protected override void OnInitialized() => _name = Path.GetFileNameWithoutExtension(FileName);
+}

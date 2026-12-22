@@ -4,15 +4,14 @@
 @inject CloudSync Cloud
 @inject Library Library
 
-<nav class="rail" aria-label="Principal">
-    <a href="" class="brand">PokeBank</a>
-    <NavLink href="" Match="NavLinkMatch.All"><Icon Name="saves" /><span>Saves</span></NavLink>
-    <NavLink href="bank"><Icon Name="bank" /><span>Banco</span></NavLink>
-    <NavLink href="dex"><Icon Name="dex" /><span>Pokédex</span></NavLink>
-    <NavLink href="settings"><Icon Name="settings" /><span>Ajustes</span>@if (Cloud.Error.Length > 0) { <i class="dot" title="@Cloud.Error"></i> }</NavLink>
-</nav>
-
 <main class="page">@Body</main>
+
+<nav class="keys" aria-label="Principal">
+    <NavLink href="" Match="NavLinkMatch.All"><i><Icon Name="sdcard" /></i><span>Saves</span></NavLink>
+    <NavLink href="bank"><i><Icon Name="bank" /></i><span>Banco</span></NavLink>
+    <NavLink href="dex"><i><Icon Name="pokedex" /></i><span>Pokédex</span></NavLink>
+    <NavLink href="settings"><i><Icon Name="settings" /></i><span>Ajustes</span></NavLink>
+</nav>
 
 @if (Ui.Selected is { } place && Library.Peek(place) is { } mon)
 {
@@ -25,7 +24,7 @@
 @if (Ui.HeldMon is { } held && Ui.Pending is null)
 {
     <div class="hand" role="status">
-        <img src="@Look.Sprite(held)" alt="" />
+        <img src="@Look.Box(held)" alt="" />
         <span><b>@Names.Species(held.Species)</b> na mão. Toque num espaço para soltar, inclusive em outro save ou no banco.</span>
         <button @onclick="Ui.LetGo">Cancelar</button>
     </div>
