@@ -7,6 +7,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
 defaults:
   run:
     shell: bash # liga o pipefail

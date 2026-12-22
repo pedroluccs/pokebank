@@ -1,0 +1,97 @@
+# PokeBank
+
+Banco e editor de saves de Pokémon, num app só, para PC, iPhone e Android. Junta ideias do [PKForge](https://github.com/sofianeelhor/PKForge), do [OpenHome](https://github.com/andrewbenington/OpenHome) e do [PKSM](https://github.com/FlagBrew/PKSM), com o motor do [PKHeX](https://github.com/kwsch/PKHeX).
+
+- **Abre saves** dos jogos principais, do Red/Blue ao Legends Z-A, de emulador ou de console desbloqueado.
+- **Banco único** para Pokémon de todas as gerações.
+- **Move entre jogos** em qualquer direção, mostrando antes o que muda. Os dados originais ficam guardados e voltam quando o Pokémon retorna.
+- **Edita, legaliza e cria** a partir de um texto do Showdown.
+- **Eventos, mochila, treinador, edição em lote e Pokédex viva.**
+- **Funciona offline.** Tudo roda no seu aparelho; a sincronização é opcional.
+
+## Usar
+
+| Onde | Como |
+| --- | --- |
+| PC | Abra o site no Chrome ou Edge e clique em instalar. Só esses dois gravam direto no arquivo do emulador. |
+| iPhone | Abra o site no Safari, toque em Compartilhar e em **Adicionar à Tela de Início**. Não expira. |
+| Android | Instale o APK, ou use o site. |
+| iPhone, por IPA | Instale o IPA com SideStore ou AltStore. Com Apple ID grátis ele **expira em 7 dias** e precisa ser renovado. O site não tem esse limite. |
+
+Os dados do site, do APK e do IPA são separados. A sincronização junta todos.
+
+## Colocar no ar
+
+1. No GitHub, abra **Settings → Pages** e em **Source** escolha **GitHub Actions**.
+2. Em **Actions → Site (PWA)**, clique em **Run workflow**. O site fica em `https://pedroluccs.github.io/pokebank/`.
+
+O APK e o IPA de cada versão ficam em **Actions → Apps (APK e IPA)**, no fim da página da execução. Ao criar uma tag como `v0.1.0`, os dois também vão para **Releases**.
+
+### Sincronizar com o Supabase
+
+1. Crie um projeto grátis em [supabase.com](https://supabase.com).
+2. No **SQL Editor**, cole [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
+3. Em **Authentication → URL Configuration**, coloque o endereço do site em **Site URL**.
+4. No PokeBank, em **Ajustes**, cole o endereço do projeto e a chave **publishable** (ou anon). Nunca use a chave secreta.
+5. Crie sua conta ali mesmo. Repita só o passo 4 e entre com ela nos outros aparelhos.
+6. Depois, desligue novos cadastros em **Authentication → Sign In / Providers**.
+
+Se os dois aparelhos mudarem o mesmo save sem conexão, vale a mudança mais recente. A outra versão vai para os backups do save. Projetos grátis do Supabase pausam depois de uma semana sem uso; basta reativar no painel.
+
+### Backup no Google Drive
+
+Só funciona no site, porque o Google bloqueia login dentro de apps.
+
+1. No [Google Cloud](https://console.cloud.google.com), crie um projeto e ative a **Google Drive API**.
+2. Configure a tela de consentimento e adicione seu e-mail como usuário de teste.
+3. Crie um **ID do cliente OAuth** do tipo **Aplicativo da Web**, com `https://pedroluccs.github.io` em **Origens JavaScript autorizadas**.
+4. Cole o ID em **Ajustes**.
+
+### Assinar o APK
+
+Sem uma chave fixa, cada APK novo exige desinstalar o anterior, o que apaga os dados dele. Para evitar isso, crie uma chave (precisa do Java):
+
+```
+keytool -genkeypair -keystore pokebank.keystore -alias pokebank -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Em **Settings → Secrets and variables → Actions**, crie `ANDROID_KEYSTORE_BASE64` (o arquivo em base64) e `ANDROID_KEYSTORE_PASSWORD`. Guarde o arquivo em lugar seguro e não o envie ao repositório.
+
+## Onde fica o save
+
+- **Emuladores no PC:** o arquivo `.sav` ou `.srm` (GBA, DS), ou o arquivo `main` da pasta de saves do jogo (3DS e Switch). Feche o jogo antes de abrir e de gravar.
+- **Switch:** exige console desbloqueado. Copie o save com JKSV ou Checkpoint, edite o `main` (ou `SaveData.bin`, no BDSP) e restaure. O Switch 2 não tem acesso aos saves hoje; a compatibilidade vale para os mesmos arquivos vindos de outro lugar.
+- **3DS e DS:** Checkpoint, TWiLight Menu++ ou o arquivo do flashcard.
+
+Faça uma cópia do save antes. O PokeBank também guarda backups no aparelho.
+
+## Limites
+
+- **ROM hacks não abrem** (Unbound, Radical Red e outras). O formato é diferente e gravar estragaria o save.
+- Levar um Pokémon para uma geração anterior funciona no jogo, mas ele será apontado como ilegal lá.
+- Não leve Pokémon editados para o Pokémon HOME, batalhas online ou trocas com outras pessoas. A conta ou o console podem ser banidos.
+
+## Desenvolver
+
+Precisa do [.NET SDK 10](https://dotnet.microsoft.com/download).
+
+```
+dotnet test tests/PokeBank.Tests
+dotnet run --project src/PokeBank.Web
+```
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `src/PokeBank.Engine` | Saves, transferência, legalização, edição |
+| `src/PokeBank.UI` | Telas, dados locais e sincronização |
+| `src/PokeBank.Web` | Site instalável (PWA) |
+| `src/PokeBank.App` | Android e iOS |
+| `vendor/PKHeX.Core.AutoMod` | Auto Legality Mod |
+
+Para testar com saves de verdade, aponte `POKEBANK_SAVES` para uma pasta. Não envie saves ao repositório.
+
+## Licença e créditos
+
+[GPLv3](LICENSE), a mesma do PKHeX. Usa PKHeX.Core (kwsch e colaboradores), [Auto Legality Mod](https://github.com/santacrab2/PKHeX-Plugins) (MIT) e código de conversão adaptado do PKForge. As imagens dos Pokémon vêm do [PokeAPI](https://github.com/PokeAPI/sprites) e do [Pokémon Showdown](https://pokemonshowdown.com) e não fazem parte deste repositório.
+
+Projeto de fã, sem ligação com Nintendo, Creatures, Game Freak ou The Pokémon Company.
