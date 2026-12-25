@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Microsoft.JSInterop;
+
 namespace PokeBank.UI.Data;
 
 /// <summary>Sincroniza o banco local com o Supabase do usuário. Cada linha é independente: a mais nova vence.</summary>
@@ -50,10 +52,71 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
         [JsonPropertyName("expires_in")] public int ExpiresIn { get; set; }
     }
 
+    // ── FullDex ──
+
+    public string DexUrl => $"{_config.Url}/functions/v1/fulldex/";
+    private string _user = "";
+
+    /// <summary>Troca um save do FullDex só se ele ainda for o que lemos. Falso: mudou nesse meio tempo.</summary>
+    private async Task<bool> SendDexAsync(Rec rec, long? was)
+    {
+        try
+        {
+            using var response = was is { } at
+                ? await SendAsync(HttpMethod.Patch, $"?id=eq.{Uri.EscapeDataString(rec.Key)}&updated_at=eq.{at}&select=id",
+                    new { data = rec.Data, updated_at = rec.UpdatedAt, deleted = false }, "return=representation")
+                : await SendAsync(HttpMethod.Post, "?select=id", new { id = rec.Key, data = rec.Data, updated_at = rec.UpdatedAt }, "return=representation");
+            return (await response.Content.ReadFromJsonAsync<List<Row>>())!.Count == 1;
+        }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.Conflict) { return false; }
+    }
+
+    /// <summary>Confere a função do Supabase e devolve o cloud.ini pronto.</summary>
+    public async Task<string> DexIniAsync(bool newKey)
+    {
+        if (newKey || library.DexKey.Length == 0) await library.NewDexKeyAsync();
+        await SyncAsync(); // a senha precisa estar na nuvem antes do primeiro acesso
+        if (Error.Length > 0) throw new InvalidOperationException(Error);
+        using var request = new HttpRequestMessage(HttpMethod.Get, DexUrl);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{_user}:{library.DexKey}")));
+        HttpResponseMessage response;
+        try { response = await _http.SendAsync(request); }
+        // Sem a função, o Supabase responde sem liberar o navegador, e isso chega aqui como falha de rede.
+        catch (HttpRequestException) { throw new InvalidOperationException("Não encontrei a função fulldex no seu Supabase. Confira se ela foi criada com esse nome e se Verify JWT está desligado."); }
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync();
+            if (response.IsSuccessStatusCode && text == "ok") return Engine.FullDex.CloudIni(DexUrl, _user, library.DexKey);
+            throw new InvalidOperationException((int)response.StatusCode switch
+            {
+                404 => "A função fulldex ainda não existe no seu Supabase. Crie com esse nome exato.",
+                401 => "O Supabase barrou o acesso. Desligue Verify JWT nas configurações da função fulldex.",
+                502 when text.Contains("42501") => "A função não tem permissão na tabela. Rode de novo o supabase/schema.sql no SQL Editor.",
+                _ => $"A função fulldex respondeu com erro {(int)response.StatusCode}. {text}",
+            });
+        }
+    }
+
+    // O endereço do usuário na nuvem vem dentro do token de acesso.
+    private static string UserOf(string access)
+    {
+        var body = access.Split('.')[1].Replace('-', '+').Replace('_', '/');
+        using var json = JsonDocument.Parse(Convert.FromBase64String(body + new string('=', (4 - body.Length % 4) % 4)));
+        return json.RootElement.GetProperty("sub").GetString()!;
+    }
+
+    private DotNetObjectReference<CloudSync>? _self;
+
+    /// <summary>Voltar para o app depois de jogar busca o que mudou.</summary>
+    [JSInvokable]
+    public Task Shown() => SignedIn && !Busy && LastSync is { } last && DateTime.Now - last > TimeSpan.FromSeconds(20) ? SyncAsync() : Task.CompletedTask;
+
     public async Task StartAsync()
     {
         if (await store.GetAsync("cloud") is { } saved) _config = JsonSerializer.Deserialize<Config>(saved)!;
         library.Dirtied += SyncSoon;
+        await store.OnShownAsync(_self = DotNetObjectReference.Create(this));
         if (SignedIn) await SyncAsync();
     }
 
@@ -117,6 +180,7 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
     private void Accept(Session s)
     {
         _access = s.Access!;
+        _user = UserOf(_access);
         _config.Refresh = s.Refresh!;
         _accessUntil = DateTimeOffset.UtcNow.AddSeconds(s.ExpiresIn - 60);
     }
@@ -168,6 +232,7 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
                 await SaveConfig(); // o token de renovação só vale uma vez
             }
             await PullAsync();
+            await library.MeetDexAsync(SendDexAsync);
             await PushAsync();
             LastSync = DateTime.Now;
         }
@@ -184,7 +249,7 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null, string prefer = "resolution=merge-duplicates,return=minimal")
     {
         using var request = new HttpRequestMessage(method, $"{_config.Url}/rest/v1/records{path}");
         request.Headers.Add("apikey", _config.Key);
@@ -192,7 +257,7 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
         if (body is not null)
         {
             request.Content = JsonContent.Create(body);
-            request.Headers.Add("Prefer", "resolution=merge-duplicates,return=minimal");
+            request.Headers.Add("Prefer", prefer);
         }
         var response = await _http.SendAsync(request);
         return response.EnsureSuccessStatusCode();
@@ -248,6 +313,7 @@ public sealed class CloudSync(BrowserStore store, Library library) : IDisposable
     public void Dispose()
     {
         library.Dirtied -= SyncSoon;
+        _self?.Dispose();
         _http.Dispose();
     }
 }

@@ -4,6 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../supabase/functions/fulldex/index.ts" LogicalName="fulldex.ts" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
     <ProjectReference Include="../PokeBank.Engine/PokeBank.Engine.csproj" />
   </ItemGroup>

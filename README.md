@@ -8,6 +8,7 @@ Banco e editor de saves de Pokémon, num app só, para PC, iPhone e Android. Jun
 - **Edita, legaliza e cria** a partir de um texto do Showdown.
 - **Aperfeiçoa em um toque:** natureza, habilidade, item, golpes, IVs e EVs de um conjunto do Smogon, sempre legal no jogo.
 - **Eventos, mochila, treinador, edição em lote e Pokédex viva.**
+- **Sincroniza com o [FullDex](https://github.com/mamesj/fulldex):** jogue no PC, no portátil ou no celular com o mesmo save.
 - **Funciona offline.** Tudo roda no seu aparelho; a sincronização é opcional.
 
 ## Usar
@@ -38,6 +39,18 @@ O APK e o IPA de cada versão ficam em **Actions → Apps (APK e IPA)**, no fim 
 6. Depois, desligue novos cadastros em **Authentication → Sign In / Providers**.
 
 Se os dois aparelhos mudarem o mesmo save sem conexão, vale a mudança mais recente. A outra versão vai para os backups do save. Projetos grátis do Supabase pausam depois de uma semana sem uso; basta reativar no painel.
+
+### Jogar no FullDex
+
+O [FullDex](https://github.com/mamesj/fulldex) roda os jogos de GBA, DS e 3DS no PC, no ROG Ally, no Steam Deck, no Android, no iPhone e no Switch desbloqueado. Ligado ao PokeBank, o mesmo save acompanha você em todos eles, e o que você muda no PokeBank aparece no jogo.
+
+1. Deixe a sincronização com o Supabase funcionando (acima).
+2. No painel do Supabase, abra **Edge Functions → Deploy a new function → Via Editor**. Dê o nome **fulldex**, apague o exemplo, cole [`supabase/functions/fulldex/index.ts`](supabase/functions/fulldex/index.ts) e publique.
+3. Nas configurações dessa função, desligue **Verify JWT**. O FullDex entra com uma senha própria, que a função confere.
+4. No PokeBank, em **Ajustes → FullDex**, clique em **Baixar cloud.ini**.
+5. Com o FullDex fechado, coloque o arquivo na pasta `settings` dele, e repita em cada aparelho. Ele contém a sua senha: não compartilhe.
+
+O FullDex busca o save ao abrir o jogo e envia depois que você salva. Os de 3DS sincronizam em **Hub → Cloud Saves → Sync All Now**. Feche o jogo antes de mexer no save pelo PokeBank. Se os dois lados mudarem, os dois apps perguntam qual vale e guardam o outro nos backups. ROM hacks com formato próprio continuam sincronizando entre os FullDex, mas não abrem no PokeBank.
 
 ### Backup no Google Drive
 

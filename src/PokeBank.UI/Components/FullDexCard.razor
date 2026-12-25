@@ -1,0 +1,73 @@
+@implements IDisposable
+@inject CloudSync Cloud
+@inject Library Library
+@inject BrowserStore Store
+@inject IPlatform Platform
+@inject Ui Ui
+
+<section class="card form">
+    <h2>FullDex</h2>
+    <p>Jogue no FullDex em qualquer aparelho com o mesmo save, e abra esse save aqui sem copiar arquivos.</p>
+    @if (!Cloud.SignedIn) { <p class="muted">Primeiro entre na sua conta do Supabase, logo acima.</p> }
+    else
+    {
+        @if (Library.DexKey.Length == 0 || _steps)
+        {
+            <ol>
+                <li>No painel do Supabase, abra Edge Functions e crie uma pelo editor, com o nome <b>fulldex</b>.</li>
+                <li>Apague o exemplo, cole o código e publique. <button @onclick="CopyCode">Copiar código</button></li>
+                <li>Nas configurações da função, desligue <b>Verify JWT</b>.</li>
+                <li>Baixe o cloud.ini e coloque na pasta <b>settings</b> do FullDex, com ele fechado. Use o mesmo arquivo em todos os aparelhos.</li>
+            </ol>
+        }
+        <div class="row">
+            <button class="primary" @onclick="() => Download(false)">Baixar cloud.ini</button>
+            @if (Library.DexKey.Length > 0)
+            {
+                <button @onclick="() => _steps = !_steps">@(_steps ? "Esconder passos" : "Ver passos")</button>
+                <button @onclick="() => _renew = true">Trocar senha</button>
+            }
+        </div>
+        @if (_renew)
+        {
+            <div class="ask"><p>Os FullDex já ligados param de sincronizar até receberem o cloud.ini novo.</p>
+                <div class="row"><button class="danger" @onclick="() => Download(true)">Trocar e baixar</button><button @onclick="() => _renew = false">Cancelar</button></div></div>
+        }
+        <p class="muted">O cloud.ini contém uma senha que só dá acesso aos seus saves do FullDex. Não compartilhe.</p>
+        @foreach (var d in Library.DexSaves)
+        {
+            var entry = Library.EntryOf(d);
+            <div class="line static"><b>@d.Name</b>
+                <span>@DateTimeOffset.FromUnixTimeSeconds(d.Doc.SavedAt).LocalDateTime.ToString("dd/MM/yyyy HH:mm")@(d.Doc.Device.Length > 0 ? $", {d.Doc.Device}" : "")</span>
+                @if (entry is not null) { <a class="button" href="save/@entry.Id">Abrir</a> }
+                else if (d.Refusal is null) { <button @onclick="() => Bring(d)">Trazer</button> }
+                @if (d.Refusal is not null) { <small>@d.Refusal</small> }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private bool _steps, _renew;
+
+    protected override void OnInitialized() { Library.Changed += Refresh; Cloud.Changed += Refresh; }
+
+    private Task Download(bool renew) => Ui.RunAsync(async () =>
+    {
+        var ini = await Cloud.DexIniAsync(renew);
+        _renew = false;
+        await Platform.SaveFileAsync("cloud.ini", System.Text.Encoding.UTF8.GetBytes(ini));
+        Ui.Say("Função conferida. Coloque o cloud.ini na pasta settings do FullDex.");
+    });
+
+    private Task CopyCode() => Ui.RunAsync(async () =>
+    {
+        using var reader = new StreamReader(typeof(FullDexCard).Assembly.GetManifestResourceStream("fulldex.ts")!);
+        await Store.CopyAsync(await reader.ReadToEndAsync());
+        Ui.Say("Código copiado. Cole no editor do Supabase.");
+    });
+
+    private Task Bring(DexSave d) => Ui.RunAsync(() => Library.BringDexAsync(d));
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() { Library.Changed -= Refresh; Cloud.Changed -= Refresh; }
+}

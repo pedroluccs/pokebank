@@ -5,6 +5,7 @@
 @inject BrowserStore Store
 @inject IPlatform Platform
 @inject NavigationManager Nav
+@inject CloudSync Cloud
 
 @if (_entry is null) { <Top Title="Save não encontrado" /> <p><a href="">Voltar aos saves</a></p> return; }
 @if (_s is null) { <Top Title="@_entry.Doc.Name" /> <div class="card"><p class="badtext">@_error</p></div> return; }
@@ -23,6 +24,18 @@
             <button class="primary" @onclick="Reload">Carregar o arquivo novo</button>
             <button class="danger" @onclick="() => WriteBack(true)">Gravar mesmo assim</button>
             <button @onclick="() => _conflict = false">Cancelar</button>
+        </div>
+    </div>
+}
+
+@if (Library.DexStepOf(_entry) == DexStep.Conflict && Library.DexOf(_entry) is { } theirs)
+{
+    <div class="card ask">
+        <p><b>Este save mudou aqui e no FullDex.</b> Escolha qual continua. O outro fica nos backups, na aba Arquivo.</p>
+        <p class="muted">Aqui: @_s.Save.PlayTimeString de jogo. FullDex: gravado em @DateTimeOffset.FromUnixTimeSeconds(theirs.Doc.SavedAt).LocalDateTime.ToString("dd/MM 'às' HH:mm")@(theirs.Doc.Device.Length > 0 ? $", {theirs.Doc.Device}" : "").</p>
+        <div class="row">
+            <button class="primary" @onclick="() => Settle(true)">Usar o do FullDex</button>
+            <button @onclick="() => Settle(false)">Usar este</button>
         </div>
     </div>
 }
@@ -83,6 +96,30 @@
                 @if (_linked is not null) { <button @onclick="Reload">Reler @_linked</button> }
             </div>
         </div>
+        @if (Cloud.SignedIn)
+        {
+            <section class="card form">
+                <h2>FullDex</h2>
+                @if (_entry.Doc.Dex.Length > 0)
+                {
+                    <p>Ligado a <b>@_entry.Doc.Dex</b>. @(Library.DexStepOf(_entry) switch
+                    {
+                        DexStep.Same => "Igual ao do FullDex.",
+                        DexStep.Conflict => "Mudou nos dois lados: escolha acima.",
+                        null when _entry.Doc.DexHash.Length > 0 => "Não está mais na nuvem do FullDex.",
+                        _ => "Aguardando a próxima sincronização.",
+                    })</p>
+                    <p class="muted">Feche o jogo antes de mexer aqui. O FullDex pega as mudanças quando você abre o jogo de novo.</p>
+                    <div class="row"><button @onclick="Unlink">Desligar do FullDex</button></div>
+                }
+                else
+                {
+                    <label class="stack">Nome do save no FullDex <input @bind="_dexName" placeholder="platinum.sav" maxlength="150" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+                    <p class="muted">Precisa ser o nome que o FullDex usa para esse jogo. Se já houver um lá, eu pergunto qual vale.</p>
+                    <div class="row"><button @onclick="Link">Enviar ao FullDex</button></div>
+                }
+            </section>
+        }
         <section class="card">
             <h2>Backups neste aparelho</h2>
             @foreach (var b in _backups)
@@ -108,6 +145,7 @@
     private SaveSession? _s;
     private string _tab = "Boxes", _error = "";
     private string? _linked;
+    private string _dexName = "";
     private int _box;
     private bool _conflict, _sure, _exporting;
     private List<BackupInfo> _backups = [];
@@ -118,6 +156,7 @@
     {
         Load();
         (_box, _tab, _sure, _conflict) = (0, "Boxes", false, false);
+        _dexName = _s is null ? "" : FullDex.FileName(_s.Save) ?? "";
         await LoadSide();
     }
 
@@ -198,6 +237,16 @@
         await LoadSide();
         Ui.Say("Save atualizado a partir do arquivo.");
     });
+
+    private Task Settle(bool fullDex) => Ui.RunAsync(async () =>
+    {
+        await Library.SettleDexAsync(_entry!, fullDex);
+        await LoadSide();
+        Ui.Say(fullDex ? "Agora vale o save do FullDex." : "Este save vai para o FullDex.");
+    });
+
+    private Task Link() => Ui.RunAsync(() => Library.LinkDexAsync(_entry!, _dexName));
+    private Task Unlink() => Ui.RunAsync(() => Library.UnlinkDexAsync(_entry!));
 
     private Task Restore(int backup) => Ui.RunAsync(async () =>
     {

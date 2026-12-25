@@ -211,7 +211,7 @@ body:has(.hand) .slot.empty { box-shadow: inset 0 0 0 2px #42bfe855; }
 .line.static { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: .4rem; }
 .line.static b { overflow-wrap: anywhere; }
 .line.static span { grid-row: 2; }
-.line.static button { grid-area: 1 / 2 / 3 / 3; }
+.line.static button, .line.static .button { grid-area: 1 / 2 / 3 / 3; }
 .line.item { grid-template-columns: 36px minmax(0, 1fr) auto 5.5rem; padding-block: .25rem; }
 .line.item:not(.have) b { color: var(--dim); }
 .line.item img { width: 32px; height: 32px; grid-row: auto; }

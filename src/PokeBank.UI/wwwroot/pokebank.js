@@ -138,6 +138,12 @@ export async function download(name, bytes) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
+export function onShown(app) {
+  const tell = () => { if (document.visibilityState === 'visible') app.invokeMethodAsync('Shown'); };
+  document.addEventListener('visibilitychange', tell);
+  window.addEventListener('focus', tell); // no PC, sair de um jogo em tela cheia não muda a visibilidade
+}
+
 export const copy = text => navigator.clipboard.writeText(text);
 
 // ── Google Drive: só enxerga os arquivos que o próprio PokeBank criou ──

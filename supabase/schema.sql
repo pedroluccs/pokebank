@@ -22,6 +22,7 @@ create policy "own records" on public.records for all to authenticated
 
 revoke all on public.records from anon;
 grant select, insert, update on public.records to authenticated;
+grant select, insert, update on public.records to service_role; -- a função do FullDex
 
 -- A versão mais nova vence, mesmo que um aparelho envie uma antiga depois.
 create or replace function public.records_newest_wins() returns trigger

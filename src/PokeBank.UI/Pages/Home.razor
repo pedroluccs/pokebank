@@ -48,6 +48,7 @@ else
                 <b>@s.Doc.Name</b>
                 <span>@s.Doc.Trainer · @s.Doc.PlayTime</span>
                 <small>@s.Doc.Count Pokémon</small>
+                @if (Library.DexStepOf(s) is { } dex) { <small class="@(dex == DexStep.Conflict ? "badtext" : "")">@(dex == DexStep.Conflict ? "Mudou nos dois lados" : "FullDex")</small> }
             </a>
         }
     </div>

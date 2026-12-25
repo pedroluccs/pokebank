@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace PokeBank.UI.Data;
 
@@ -33,6 +34,25 @@ public sealed class SaveDoc
     /// <summary>Espécies no save; negativo quando há um shiny dela.</summary>
     public int[] Owned { get; set; } = [];
     public byte[] Bytes { get; set; } = [];
+    /// <summary>Nome deste save no FullDex, ou vazio.</summary>
+    public string Dex { get; set; } = "";
+    /// <summary>O conteúdo que o FullDex e este save tinham em comum pela última vez. Vazio: nunca foram iguais.</summary>
+    public string DexHash { get; set; } = "";
+}
+
+/// <summary>Um save na nuvem do FullDex. O formato é o que a função supabase/functions/fulldex grava.</summary>
+public sealed class DexDoc
+{
+    [JsonPropertyName("hash")] public string Hash { get; set; } = "";
+    [JsonPropertyName("device")] public string Device { get; set; } = "";
+    [JsonPropertyName("savedAt")] public long SavedAt { get; set; }
+    [JsonPropertyName("bytes")] public byte[] Bytes { get; set; } = [];
+}
+
+/// <summary>A senha do cloud.ini. Só o dono da conta a enxerga.</summary>
+public sealed class DexKey
+{
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
 }
 
 public sealed class MonDoc

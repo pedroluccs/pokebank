@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using PokeBank.UI;
 using PokeBank.UI.Data;
 
+if (OperatingSystem.IsBrowser()) PokeBank.Engine.BrowserCrypto.Install();
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");

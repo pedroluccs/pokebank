@@ -55,6 +55,7 @@ public sealed class BrowserStore(IJSRuntime js)
     public Task<string> WriteLinkedAsync(string saveId, byte[] bytes, bool force) => Call<string>("writeLinked", saveId, bytes, force);
 
     public Task DownloadAsync(string name, byte[] bytes) => Call("download", name, bytes);
+    public Task OnShownAsync(DotNetObjectReference<CloudSync> app) => Call("onShown", app);
     public Task CopyAsync(string text) => Call("copy", text);
 
     public Task DriveUploadAsync(string clientId, string name, string json) => Call("driveUpload", clientId, name, json);

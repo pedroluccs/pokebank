@@ -5,8 +5,12 @@ namespace PokeBank.UI.Data;
 
 public sealed class SaveEntry(string id, SaveDoc doc)
 {
+    private string? _hash;
     public string Id { get; } = id;
-    public SaveDoc Doc { get; set; } = doc;
+    public SaveDoc Doc { get; set { field = value; _hash = null; } } = doc;
+    /// <summary>O que iria para o FullDex: o save puro, sem o rodapé do DeSmuME.</summary>
+    public byte[] DexBytes => DeSmuMe.HasFooter(Doc.Bytes) && SaveSession.Open(Doc.Bytes, Doc.FileName, out _) is { } s ? s.WriteRaw() : Doc.Bytes;
+    public string DexHash => _hash ??= FullDex.Hash(DexBytes);
     public SaveSession? Session { get; set; }
     public bool BackedUp { get; set; }
     public GameVersion Version => (GameVersion)Doc.Version;
@@ -27,7 +31,7 @@ public sealed record Place(string? SaveId, SlotRef At, string? BoxId)
 /// Tudo o que o app guarda. Cada operação grava todas as suas partes numa única transação, para um
 /// Pokémon nunca sumir nem duplicar se o navegador fechar no meio.
 /// </summary>
-public sealed class Library(BrowserStore store)
+public sealed partial class Library(BrowserStore store)
 {
     public const int BankSlots = 30;
     private readonly Dictionary<string, SaveEntry> _saves = [];
@@ -84,6 +88,8 @@ public sealed class Library(BrowserStore store)
                 var box = rec.Read<BoxDoc>();
                 _boxes[id] = new(id, box.Name, box.Order);
                 break;
+            case "fulldex": _dex[id] = new(id, rec); break;
+            case "key" when id == "fulldex": DexKey = rec.Deleted ? "" : rec.Read<DexKey>().Key; break;
             case "history" when !rec.Deleted: _history[id] = rec.Read<MonHistory>(); break;
         }
     }
@@ -142,7 +148,7 @@ public sealed class Library(BrowserStore store)
     {
         var id = replace?.Id ?? Guid.NewGuid().ToString("N");
         if (replace is not null) await store.BackupAsync(id, "Antes de atualizar", replace.Doc.Bytes);
-        var doc = Describe(session, replace?.Doc.Name ?? Names.Game(session.Save), fileName, bytes);
+        var doc = Describe(session, replace?.Doc.Name ?? Names.Game(session.Save), fileName, bytes, replace?.Doc);
         await PutAsync(Rec.Of("save:" + id, doc));
         await store.BackupAsync(id, "Original importado", bytes);
         _saves[id].Session = null;
@@ -151,12 +157,12 @@ public sealed class Library(BrowserStore store)
 
     private static string TrainerId(SaveFile sav) => sav.DisplayTID.ToString(sav.Generation >= 7 ? "D6" : "D5");
 
-    private static SaveDoc Describe(SaveSession s, string name, string fileName, byte[] bytes)
+    private static SaveDoc Describe(SaveSession s, string name, string fileName, byte[] bytes, SaveDoc? was)
     {
         var mons = s.All().Select(m => m.Mon).Where(m => !m.IsEgg).ToList();
         return new SaveDoc
         {
-            Name = name, FileName = fileName, Bytes = bytes,
+            Name = name, FileName = fileName, Bytes = bytes, Dex = was?.Dex ?? "", DexHash = was?.DexHash ?? "",
             Version = (int)s.Save.Version, Generation = s.Save.Generation,
             Trainer = s.Save.OT, TrainerId = TrainerId(s.Save), PlayTime = s.Save.PlayTimeString,
             Count = mons.Count,
@@ -179,7 +185,7 @@ public sealed class Library(BrowserStore store)
         {
             var recs = change()?.ToList() ?? [];
             var sessions = entries.Select(e => e.Session).ToList();
-            recs.AddRange(entries.Select(e => Rec.Of("save:" + e.Id, Describe(e.Session!, e.Doc.Name, e.Doc.FileName, e.Session!.Write()))));
+            recs.AddRange(entries.Select(e => Rec.Of("save:" + e.Id, Describe(e.Session!, e.Doc.Name, e.Doc.FileName, e.Session!.Write(), e.Doc))));
             await PutAsync([.. recs], () => { for (var i = 0; i < entries.Length; i++) entries[i].Session = sessions[i]; });
         }
         catch
@@ -195,13 +201,16 @@ public sealed class Library(BrowserStore store)
         return PutAsync(Rec.Of("save:" + entry.Id, entry.Doc));
     }
 
-    public Task DeleteSaveAsync(SaveEntry entry) => PutAsync(Rec.Gone("save:" + entry.Id));
+    /// <summary>Tira o save daqui. O do FullDex continua na nuvem dele e só volta se a pessoa pedir.</summary>
+    public Task DeleteSaveAsync(SaveEntry entry) => entry.Doc.Dex.Length == 0
+        ? PutAsync(Rec.Gone("save:" + entry.Id))
+        : PutAsync(Rec.Gone("save:" + entry.Id), Rec.Gone("save:" + DexId(entry.Doc.Dex)));
 
     public async Task RestoreAsync(SaveEntry entry, byte[] bytes)
     {
         var session = SaveSession.Open(bytes, entry.Doc.FileName, out var error) ?? throw new InvalidOperationException(error);
         await store.BackupAsync(entry.Id, "Antes de restaurar", entry.Doc.Bytes);
-        await PutAsync(Rec.Of("save:" + entry.Id, Describe(session, entry.Doc.Name, entry.Doc.FileName, bytes)));
+        await PutAsync(Rec.Of("save:" + entry.Id, Describe(session, entry.Doc.Name, entry.Doc.FileName, bytes, entry.Doc)));
     }
 
     // ── Banco ──
@@ -335,7 +344,7 @@ public sealed class Library(BrowserStore store)
     // ── Backup completo ──
 
     public async Task<string> ExportAllAsync() =>
-        System.Text.Json.JsonSerializer.Serialize((await store.AllAsync()).Where(r => !r.Deleted));
+        System.Text.Json.JsonSerializer.Serialize((await store.AllAsync()).Where(r => !r.Deleted && !IsDexOnly(r.Key)));
 
     /// <summary>Volta tudo ao estado do backup: o que não está nele é apagado.</summary>
     public async Task ImportAllAsync(string json)
@@ -343,9 +352,18 @@ public sealed class Library(BrowserStore store)
         var recs = System.Text.Json.JsonSerializer.Deserialize<List<Rec>>(json);
         if (recs is not { Count: > 0 } || recs.Any(r => !r.Key.Contains(':') || r.Data.Length == 0))
             throw new InvalidOperationException("Este arquivo não é um backup do PokeBank.");
+        recs.RemoveAll(r => IsDexOnly(r.Key));
+        foreach (var rec in recs.Where(r => r.Key.StartsWith("save:")))
+        {
+            // O save restaurado é mais velho que o do FullDex: a pessoa escolhe qual vale, em vez de um engolir o outro.
+            var doc = rec.Read<SaveDoc>();
+            if (doc.Dex.Length == 0) continue;
+            doc.DexHash = "";
+            rec.Data = System.Text.Json.JsonSerializer.Serialize(doc);
+        }
         foreach (var rec in recs) (rec.UpdatedAt, rec.Dirty, rec.Deleted) = (Rec.Now, true, false);
         var keys = recs.Select(r => r.Key).ToHashSet();
-        var gone = (await store.AllAsync()).Where(r => !r.Deleted && !keys.Contains(r.Key)).Select(r => Rec.Gone(r.Key));
+        var gone = (await store.AllAsync()).Where(r => !r.Deleted && !keys.Contains(r.Key) && !IsDexOnly(r.Key)).Select(r => Rec.Gone(r.Key));
         await PutAsync([.. recs, .. gone]);
     }
 }
