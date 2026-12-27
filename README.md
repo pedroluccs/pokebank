@@ -17,17 +17,18 @@ Banco e editor de saves de Pokémon, num app só, para PC, iPhone e Android. Jun
 | --- | --- |
 | PC | Abra o site no Chrome ou Edge e clique em instalar. Só esses dois gravam direto no arquivo do emulador. |
 | iPhone | Abra o site no Safari, toque em Compartilhar e em **Adicionar à Tela de Início**. Não expira. |
+| Windows | Baixe o PokeBank-Windows, extraia a pasta e abra `PokeBank.exe`, ou use o site. |
 | Android | Instale o APK, ou use o site. |
 | iPhone, por IPA | Instale o IPA com SideStore ou AltStore. Com Apple ID grátis ele **expira em 7 dias** e precisa ser renovado. O site não tem esse limite. |
 
-Os dados do site, do APK e do IPA são separados. A sincronização junta todos.
+Os dados do site, do programa de Windows, do APK e do IPA são separados. A sincronização junta todos.
 
 ## Colocar no ar
 
 1. No GitHub, abra **Settings → Pages** e em **Source** escolha **GitHub Actions**.
 2. Em **Actions → Site (PWA)**, clique em **Run workflow**. O site fica em <https://pedroluccs.github.io/pokebank/> e se atualiza sozinho a cada push na `main`.
 
-O APK e o IPA de cada versão ficam em **Actions → Apps (APK e IPA)**, no fim da página da execução. Ao criar uma tag como `v0.1.0`, os dois também vão para **Releases**.
+O programa de Windows, o APK e o IPA de cada versão ficam em **Actions → Apps (APK e IPA)**, no fim da página da execução. Ao criar uma tag como `v0.1.0`, o APK e o IPA também vão para **Releases**.
 
 ### Sincronizar com o Supabase
 

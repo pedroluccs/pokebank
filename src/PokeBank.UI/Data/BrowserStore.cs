@@ -63,7 +63,7 @@ public sealed class BrowserStore(IJSRuntime js)
     public Task<string> DriveReadAsync(string clientId, string id) => Call<string>("driveRead", clientId, id);
 }
 
-/// <summary>O que muda entre o navegador e os apps de Android e iOS.</summary>
+/// <summary>O que muda entre o navegador e os apps de Windows, Android e iOS.</summary>
 public interface IPlatform
 {
     /// <summary>Dentro de um app. O Google não permite login em WebView, então o Drive só funciona no navegador.</summary>
