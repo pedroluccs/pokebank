@@ -38,6 +38,7 @@ static class Program
         quit.Reset();
         ApplicationConfiguration.Initialize();
         var window = new MainWindow(host);
+        _ = window.Handle; // sem isto, a janela filha não aparece no Run
         var wait = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => window.BringUp(), null, -1, false);
         var leave = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => window.BeginInvoke(window.Close), null, -1, true);
         Application.Run(window);
@@ -77,7 +78,8 @@ sealed class MainWindow : Form
         if (host == 0) WindowState = FormWindowState.Maximized;
         else
         {
-            (FormBorderStyle, MinimumSize, ShowInTaskbar, StartPosition) = (FormBorderStyle.None, Size.Empty, false, FormStartPosition.Manual);
+            // (TopLevel desligado: senão o Windows Forms solta a janela da do FullDex logo depois de criá-la.)
+            (TopLevel, FormBorderStyle, MinimumSize, StartPosition) = (false, FormBorderStyle.None, Size.Empty, FormStartPosition.Manual);
             Fit();
             // Acompanha o tamanho da janela do FullDex, e não sobrevive a ela.
             var follow = new System.Windows.Forms.Timer { Interval = 100, Enabled = true };
