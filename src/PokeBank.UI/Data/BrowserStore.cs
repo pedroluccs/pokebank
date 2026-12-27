@@ -69,4 +69,7 @@ public interface IPlatform
     /// <summary>Dentro de um app. O Google não permite login em WebView, então o Drive só funciona no navegador.</summary>
     bool IsApp { get; }
     Task SaveFileAsync(string name, byte[] bytes);
+    /// <summary>Aberto dentro do FullDex, que tem um lugar para onde voltar.</summary>
+    bool CanLeave => false;
+    void Leave() { }
 }

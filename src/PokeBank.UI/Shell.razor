@@ -3,10 +3,12 @@
 @inject Ui Ui
 @inject CloudSync Cloud
 @inject Library Library
+@inject IPlatform Platform
 
 <main class="page">@Body</main>
 
 <nav class="keys" aria-label="Principal">
+    @if (Platform.CanLeave) { <button class="leave" @onclick="LeaveAsync" disabled="@_leaving"><i><Icon Name="back" /></i><span>FullDex</span></button> }
     <NavLink href="" Match="NavLinkMatch.All"><i><Icon Name="sdcard" /></i><span>Saves</span></NavLink>
     <NavLink href="bank"><i><Icon Name="bank" /></i><span>Banco</span></NavLink>
     <NavLink href="dex"><i><Icon Name="pokedex" /></i><span>Pokédex</span></NavLink>
@@ -35,6 +37,22 @@
 
 @code {
     protected override void OnInitialized() { Ui.Changed += Refresh; Cloud.Changed += Refresh; }
+    private bool _leaving;
+
+    /// <summary>Envia antes o que mudou: o FullDex busca os saves na nuvem ao abrir um jogo.</summary>
+    private async Task LeaveAsync()
+    {
+        _leaving = true;
+        if (Cloud.SignedIn) await Task.WhenAny(SendAsync(), Task.Delay(8000));
+        Platform.Leave();
+    }
+
+    private async Task SendAsync()
+    {
+        while (Cloud.Busy) await Task.Delay(100);
+        await Cloud.SyncAsync();
+    }
+
     private void Refresh() => InvokeAsync(StateHasChanged);
     public void Dispose() { Ui.Changed -= Refresh; Cloud.Changed -= Refresh; }
 }
